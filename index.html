@@ -2330,7 +2330,59 @@
     // ==============================================================
     // TÍNH NĂNG ĐỔI XE CHO HDV (BẤM ĐỔI XE ĐỂ MỞ KHÓA CHỌN XE KHÁC)
     // ==============================================================
+    // ==============================================================
+    // TÍNH NĂNG ĐỔI XE CHO HDV (YÊU CẦU MÃ BẢO VỆ 11 ĐỂ MỞ KHÓA)
+    // ==============================================================
+    // 1. Bấm nút Đổi xe -> Mở Modal hiện đại thay vì dùng prompt()
     function handleHdvChangeVehicle() {
+      openChangeVehicleModal();
+    }
+
+    function openChangeVehicleModal() {
+      const modal = document.getElementById('changeVehicleHdvModal');
+      const input = document.getElementById('changeVehiclePasscodeInput');
+      const errText = document.getElementById('changeVehErrorText');
+
+      if (errText) errText.classList.add('hidden');
+      if (input) {
+        input.value = '';
+        input.classList.remove('border-rose-400', 'bg-rose-50');
+      }
+
+      if (modal) {
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+        setTimeout(() => { if (input) input.focus(); }, 150);
+      }
+    }
+
+    function closeChangeVehicleModal() {
+      const modal = document.getElementById('changeVehicleHdvModal');
+      if (modal) {
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+      }
+    }
+
+    // 2. Xác thực mã 11 khi bấm nút Xác nhận hoặc gõ Enter
+    function confirmHdvChangeVehicle() {
+      const input = document.getElementById('changeVehiclePasscodeInput');
+      const errText = document.getElementById('changeVehErrorText');
+      const pin = input ? input.value.trim() : '';
+
+      if (pin !== '11') {
+        if (errText) errText.classList.remove('hidden');
+        if (input) {
+          input.classList.add('border-rose-400', 'bg-rose-50');
+          input.select();
+        }
+        if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
+        return;
+      }
+
+      // Nhập đúng mã 11 -> Đóng modal và mở khóa chọn xe
+      closeChangeVehicleModal();
+
       const progId = document.getElementById('hdvProgramSelect')?.value || '';
       if (progId) {
         const map = getLockedMap();
@@ -2346,7 +2398,6 @@
         comboboxInput.removeAttribute('title');
         comboboxInput.value = '';
         comboboxInput.placeholder = '🔍 Chọn xe / lớp trong danh sách...';
-        comboboxInput.focus();
       }
 
       const toggleBtn = document.getElementById('btnToggleVehicleDropdown');
@@ -2367,36 +2418,18 @@
       const badge = document.getElementById('deviceLockBadge');
       if (badge) badge.classList.add('hidden');
 
-      // Reset form dữ liệu xe cũ
+      // Đặt lại dữ liệu form
       resetVehicleFormFields();
       resetHdvAttendanceView();
 
-      closeChangeVehicleModal();
-      showToast('Đã mở khóa chọn xe! Vui lòng bấm chọn xe / lớp phụ trách mới.', 'info');
-      
-      // Mở dropdown chọn xe ngay (trì hoãn 20ms để tránh sự kiện click vừa bấm làm đóng dropdown)
+      showToast('Đã mở khóa thành công! Vui lòng chọn xe mới.', 'success');
+
+      // Tự động mở danh sách xổ xuống để chọn xe ngay
       setTimeout(() => {
-        const inp = document.getElementById('hdvVehicleComboboxInput');
-        if (inp) inp.focus();
+        if (comboboxInput) comboboxInput.focus();
         renderVehicleDropdownOptions('');
         openVehicleDropdown(true);
-      }, 20);
-    }
-
-    function openChangeVehicleModal() {
-      handleHdvChangeVehicle();
-    }
-
-    function closeChangeVehicleModal() {
-      const modal = document.getElementById('changeVehicleHdvModal');
-      if (modal) {
-        modal.classList.add('hidden');
-        modal.classList.remove('flex');
-      }
-    }
-
-    async function confirmHdvChangeVehicle() {
-      handleHdvChangeVehicle();
+      }, 100);
     }
 
     function syncHdvName() {
@@ -2742,6 +2775,7 @@
 
       callApi({
         action: 'updateGpsAuto15s',
+        deviceId: typeof getOrCreateDeviceId === 'function' ? getOrCreateDeviceId() : '',
         programId: progId,
         vehicleName: vehicleName,
         status: status,
@@ -5056,6 +5090,13 @@
         const res = await callApi({ action: 'getVehicleData', programId: progId, vehicleName });
         if (res.success && res.found && res.data) {
           const d = res.data;
+          
+          // Kiểm tra xem xe này có đang thuộc sở hữu của máy khác không
+          const myDevId = typeof getOrCreateDeviceId === 'function' ? getOrCreateDeviceId() : '';
+          if (d.deviceId && myDevId && d.deviceId !== myDevId) {
+            const hdvName = d.hdvName || 'khác';
+            showToast(`⚠️ Xe này đang được quản lý bởi thiết bị của HDV ${hdvName}!`, 'warning');
+          }
 
           // Kiểm tra lại lần nữa nếu trong lúc gọi API người dùng vừa lưu
           if (localRecent && (Date.now() - localRecent.savedAt < 60000)) {
@@ -5159,6 +5200,7 @@
       try {
         const res = await callApi({
           action: 'updateStatusOnly',
+          deviceId: typeof getOrCreateDeviceId === 'function' ? getOrCreateDeviceId() : '',
           programId: progId,
           programName: progObj ? progObj.name : '',
           vehicleName: vehicleName,
@@ -5169,7 +5211,10 @@
           gpsTime: currentGpsTime
         });
 
-        if (!res.success) throw new Error(res.message);
+        if (!res.success) {
+          if (res.deviceLocked) alert(res.message);
+          throw new Error(res.message);
+        }
         setLockedVehicleForTour(progId, vehicleName);
         document.getElementById('lastSavedTime').textContent = 'Cập nhật: ' + (res.updatedAt || '');
 
@@ -5331,6 +5376,7 @@
       const currentGpsTime = (latestGpsCoords && latestGpsCoords.time) ? latestGpsCoords.time.toISOString() : (currentLat ? new Date().toISOString() : '');
 
       const payloadData = {
+        deviceId: typeof getOrCreateDeviceId === 'function' ? getOrCreateDeviceId() : '',
         programId: progId,
         programName: progObj ? progObj.name : '',
         vehicleName: vehicleName,
@@ -5361,6 +5407,12 @@
           callApi({ action: 'saveVehicleData', data: payloadData }),
           syncEvaluationToQuanLyXe(qlxInfo, progObj ? progObj.name : '')
         ]);
+        if (!res.success) {
+          if (res.deviceLocked) {
+            alert(res.message);
+          }
+          throw new Error(res.message);
+        }
         if (!res.success) throw new Error(res.message);
         setLockedVehicleForTour(progId, vehicleName);
         document.getElementById('lastSavedTime').textContent = 'Cập nhật: ' + (res.updatedAt || '');
@@ -7175,16 +7227,6 @@
       return /^(sheet|trang|page)\s*\d*$/i.test(String(name || '').trim());
     }
 
-    // Đúng quy tắc: Tên file <= 10 ký tự có chữ xe, hoặc file không có chữ xe thì tìm sheet có chữ xe
-    function isVehicleContext(fileName, sheetName) {
-      const fName = String(fileName || '').replace(/\.[^/.]+$/, '').trim().toLowerCase();
-      const sName = String(sheetName || '').trim().toLowerCase();
-      if (fName.includes('xe')) {
-        return fName.length <= 10;
-      }
-      return sName.includes('xe');
-    }
-
     // Nhận diện giá trị trong ô có phải là tên lớp
     function isClassNameCandidate(val) {
       if (val === null || val === undefined) return false;
@@ -7380,17 +7422,33 @@
       return students;
     }
 
-    // Kiểm tra ngữ cảnh File hoặc Sheet theo Xe để tìm Tên Lớp
+    // Nhận diện danh sách xe hay tên lớp dựa theo tên sheet
     function isVehicleContext(fileName, sheetName) {
-      const nameWithoutExt = String(fileName || '').replace(/\.[^/.]+$/, '').trim();
-      // 1. Tên file <= 10 ký tự và có chữ xe (VD: "Xe 1.xlsx", "Xe 05.xlsx")
-      if (nameWithoutExt.length <= 10 && /xe/i.test(nameWithoutExt)) {
+      const sName = String(sheetName || '').trim();
+      const fName = String(fileName || '').replace(/\.[^/.]+$/, '').trim().toLowerCase();
+
+      // 1. Tên sheet có từ 1 đến 2 ký tự đều là số (VD: "1", "2", "3", "01", "12") -> Danh sách xe
+      if (/^\d{1,2}$/.test(sName)) {
         return true;
       }
-      // 2. Sheet có chữ xe (VD: "XE GHÉP 1", "Xe 1", "Xe 02")
-      if (/xe/i.test(String(sheetName || '').trim())) {
+
+      // 2. Tên sheet có chữ "xe" (VD: "Xe 1", "Xe ghép 2") -> Danh sách xe
+      if (/\bxe\b/i.test(sName)) {
         return true;
       }
+
+      // 3. Tên sheet có cả số và chữ (VD: "9A1", "8T2", "10A1", "Lớp 6D") -> Tên lớp
+      const hasDigit = /\d/.test(sName);
+      const hasLetter = /[a-zA-ZÀ-Ỹà-ỹ]/.test(sName);
+      if (hasDigit && hasLetter) {
+        return false;
+      }
+
+      // 4. Trường hợp tên file ngắn chứa chữ xe (VD: "Xe 1.xlsx")
+      if (fName.includes('xe') && fName.length <= 10) {
+        return true;
+      }
+
       return false;
     }
 
@@ -11276,80 +11334,53 @@
   </div>
 
   <!-- ==============================================================
-       MODAL 10: ĐỔI XE CHO HƯỚNG DẪN VIÊN (YÊU CẦU SĐT ĐIỀU HÀNH TOUR 1)
+       MODAL: XÁC THỰC MÃ BẢO VỆ ĐỔI XE (PIN: 11)
        ============================================================== -->
-  <div id="changeVehicleHdvModal" class="fixed inset-0 bg-slate-900/80 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
-    <div class="bg-white rounded-3xl max-w-md w-full shadow-2xl overflow-hidden border border-slate-200 animate-fade-in flex flex-col">
-      <!-- Header -->
-      <div class="bg-gradient-to-r from-amber-500 via-orange-500 to-amber-600 text-white px-5 py-4 flex items-center justify-between shrink-0 shadow-md">
-        <div class="flex items-center gap-2.5">
-          <div class="w-10 h-10 rounded-2xl bg-white/20 backdrop-blur-md flex items-center justify-center text-lg shadow-inner">
-            🔄
-          </div>
-          <div>
-            <h3 class="text-sm font-black uppercase tracking-wider">Đổi Xe / Lớp Phụ Trách</h3>
-            <p class="text-[11px] text-amber-100 font-medium">Bảo mật phân công hướng dẫn viên</p>
-          </div>
-        </div>
-        <button type="button" onclick="window.closeChangeVehicleModal()" class="w-8 h-8 rounded-full bg-black/10 hover:bg-black/20 text-white flex items-center justify-center text-xl font-bold cursor-pointer transition">
-          &times;
-        </button>
-      </div>
-
-      <!-- Body -->
-      <div class="p-5 space-y-4 text-xs text-slate-700">
-        <!-- Thông tin xe hiện tại -->
-        <div class="bg-amber-50/80 border border-amber-200 rounded-2xl p-3.5 space-y-1.5">
-          <div class="flex items-center justify-between text-[11px]">
-            <span class="text-slate-500 font-medium">Chương trình:</span>
-            <span id="changeVehProgName" class="font-bold text-slate-800 text-right truncate max-w-[200px]">-</span>
-          </div>
-          <div class="flex items-center justify-between text-xs">
-            <span class="text-slate-500 font-medium">Xe hiện tại đang chọn:</span>
-            <span id="changeVehCurrentName" class="font-black text-amber-950 bg-amber-200/90 px-2.5 py-0.5 rounded-lg">-</span>
-          </div>
-        </div>
-
-        <div class="space-y-1.5">
-          <label class="block font-bold text-slate-800 text-xs">
-            Mã xác nhận đổi xe <span class="text-rose-500">*</span>:
-          </label>
-          <p class="text-[11px] text-slate-500 leading-relaxed">
-            Để tránh việc đổi nhầm xe làm sai lệch dữ liệu, vui lòng nhập <strong>Số điện thoại của Điều hành tour 1</strong> phụ trách chương trình này để xác nhận:
-          </p>
-          
-          <div class="relative mt-2">
-            <input type="tel" id="changeVehiclePasscodeInput"
-              placeholder="Nhập số điện thoại Điều hành tour 1..."
-              onkeydown="if(event.key==='Enter') window.confirmHdvChangeVehicle()"
-              class="w-full bg-slate-50 focus:bg-white border-2 border-slate-300 focus:border-amber-500 rounded-xl px-3.5 py-3 text-sm font-bold text-slate-900 tracking-wider outline-none transition placeholder-slate-400" />
-          </div>
-          <div id="changeVehErrorMsg" class="hidden text-[11px] text-rose-600 font-bold flex items-center gap-1 pt-1">
-            <span>⚠️</span> <span id="changeVehErrorText">Số điện thoại không đúng!</span>
-          </div>
-        </div>
-
-        <!-- Hint về Điều hành tour 1 -->
-        <div class="bg-slate-50 border border-slate-200 rounded-xl p-2.5 text-[11px] text-slate-600 flex items-center gap-2">
-          <span class="text-base">👔</span>
-          <div>
-            <span>Điều hành tour 1: </span>
-            <strong id="changeVehCoordinatorHint" class="text-slate-900">-</strong>
-          </div>
+  <div id="changeVehicleHdvModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-md z-50 hidden items-center justify-center p-4 transition-all duration-200">
+    <div class="bg-white rounded-3xl max-w-xs w-full p-6 text-center shadow-2xl border border-slate-100 transform transition-all scale-100 space-y-4">
+      
+      <!-- Icon khóa bảo vệ nổi bật -->
+      <div class="relative mx-auto w-16 h-16 flex items-center justify-center">
+        <div class="absolute inset-0 rounded-2xl bg-amber-100 animate-pulse opacity-75"></div>
+        <div class="w-14 h-14 rounded-2xl bg-gradient-to-tr from-amber-500 to-orange-400 text-white flex items-center justify-center text-2xl shadow-lg shadow-amber-200">
+          🔒
         </div>
       </div>
 
-      <!-- Footer Buttons -->
-      <div class="px-5 py-3.5 bg-slate-50 border-t border-slate-200 flex items-center justify-end gap-2.5 shrink-0">
+      <!-- Tiêu đề & mô tả -->
+      <div class="space-y-1">
+        <h3 class="text-base font-extrabold text-slate-800 tracking-tight">
+          Mã Bảo Vệ Đổi Xe
+        </h3>
+        <p class="text-xs text-slate-500">
+          Nhập mã bảo vệ để mở khóa và chọn xe khác
+        </p>
+      </div>
+
+      <!-- Ô nhập mã PIN lớn cách điệu -->
+      <div class="space-y-2">
+        <input type="password" id="changeVehiclePasscodeInput" maxlength="4" placeholder="••"
+          autocomplete="off"
+          onkeydown="if(event.key==='Enter') window.confirmHdvChangeVehicle()"
+          class="w-36 mx-auto text-center text-2xl tracking-[0.4em] font-black border-2 border-slate-200 focus:border-amber-500 focus:ring-4 focus:ring-amber-100 rounded-2xl py-2.5 outline-none transition bg-slate-50 focus:bg-white text-slate-800" />
+        
+        <p id="changeVehErrorText" class="hidden text-[11px] font-bold text-rose-600 animate-shake">
+          ⚠️ Mã xác nhận không đúng!
+        </p>
+      </div>
+
+      <!-- Hai nút thao tác -->
+      <div class="grid grid-cols-2 gap-2 pt-1">
         <button type="button" onclick="window.closeChangeVehicleModal()"
-          class="px-4 py-2.5 bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 font-bold text-xs rounded-xl transition cursor-pointer">
+          class="py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-700 font-bold text-xs transition cursor-pointer">
           Hủy bỏ
         </button>
-        <button type="button" onclick="window.confirmHdvChangeVehicle()" id="btnConfirmChangeVehicle"
-          class="px-5 py-2.5 bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-600 hover:to-orange-700 text-white font-extrabold text-xs rounded-xl shadow-md transition-all active:scale-95 flex items-center gap-1.5 cursor-pointer">
-          <span>✓</span> Xác nhận đổi xe
+        <button type="button" onclick="window.confirmHdvChangeVehicle()"
+          class="py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 active:scale-95 text-white font-extrabold text-xs shadow-md shadow-amber-500/20 transition cursor-pointer">
+          Xác nhận
         </button>
       </div>
+
     </div>
   </div>
 
