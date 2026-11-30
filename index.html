@@ -3,6 +3,9 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
+  <meta http-equiv="Pragma" content="no-cache" />
+  <meta http-equiv="Expires" content="0" />
   <link rel="icon" type="image/png" sizes="64x64" href="./favicon.png" />
   <meta name="theme-color" content="#1d4ed8" />
 
@@ -98,6 +101,47 @@
       }
     }
 
+    /* Xếp hạng Xe & Lái xe đồng bộ từ hệ thống Quản lý Xe */
+    .qlx-rank-btn {
+      flex: 1;
+      text-align: center;
+      padding: 6px 4px;
+      border-radius: 8px;
+      font-size: 11px;
+      font-weight: 800;
+      cursor: pointer;
+      border: 1.5px solid #cbd5e1;
+      background: #ffffff;
+      color: #475569;
+      transition: all 0.15s ease;
+      user-select: none;
+    }
+    .qlx-rank-btn[data-rank="A"] { background: #fef08a; color: #713f12; border-color: #facc15; }
+    .qlx-rank-btn[data-rank="B"] { background: #bbf7d0; color: #14532d; border-color: #86efac; }
+    .qlx-rank-btn[data-rank="C"] { background: #bae6fd; color: #0c4a6e; border-color: #7dd3fc; }
+    .qlx-rank-btn[data-rank="D"] { background: #fecaca; color: #7f1d1d; border-color: #fca5a5; }
+    .qlx-rank-btn:not(.active) { opacity: 0.65; }
+    .qlx-rank-btn.active {
+      opacity: 1;
+      box-shadow: 0 0 0 2.5px #0f172a;
+      transform: scale(1.02);
+    }
+    .qlx-rank-pill {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 1px 6px;
+      border-radius: 5px;
+      font-size: 10px;
+      font-weight: 800;
+      border: 1px solid #cbd5e1;
+      white-space: nowrap;
+    }
+    .qlx-rank-pill.rank-A { background: #fef08a; color: #713f12; border-color: #facc15; }
+    .qlx-rank-pill.rank-B { background: #bbf7d0; color: #14532d; border-color: #86efac; }
+    .qlx-rank-pill.rank-C { background: #bae6fd; color: #0c4a6e; border-color: #7dd3fc; }
+    .qlx-rank-pill.rank-D { background: #fecaca; color: #7f1d1d; border-color: #fca5a5; }
+
   </style>
 </head>
 <body>
@@ -106,8 +150,9 @@
   <header class="bg-blue-700 text-white shadow-md sticky top-0 z-40">
     <div class="max-w-6xl mx-auto px-3 py-2 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1.5">
       <div class="flex items-center justify-between">
-        <h1 class="text-base font-bold tracking-wide flex items-center gap-1.5">
-          <span>🚌</span> QUẢN LÝ TOUR DÃ NGOẠI
+        <h1 class="text-base font-bold tracking-wide flex items-center gap-2">
+          <img src="LogoABA.png" alt="Logo ABA" class="h-7 sm:h-8 w-auto object-contain rounded bg-white/95 p-0.5 shadow-xs" />
+          <span>QUẢN LÝ TOUR DÃ NGOẠI</span>
         </h1>
         <div class="flex items-center gap-1.5">
           
@@ -122,7 +167,7 @@
           🧑‍✈️ HDV
         </button>
         <button id="tabBtnSummary" onclick="window.switchTab('summary')" class="py-1.5 px-2 rounded text-blue-100 hover:bg-blue-700 transition text-center">
-          📊 TỔNG HỢP
+          🎛️ ĐIỀU HÀNH
         </button>
         <button id="tabBtnAdmin" onclick="window.switchTab('admin')" class="py-1.5 px-2 rounded text-blue-100 hover:bg-blue-700 transition text-center">
           ⚙️ QUẢN TRỊ
@@ -217,46 +262,50 @@
               🔄 Tải lại danh sách xe
             </button>
           </div>
-          <!-- 1 DÒNG DUY NHẤT: Vừa gõ tìm kiếm, vừa bấm chọn từ danh sách -->
-          <div class="relative" id="hdvVehicleComboboxWrapper">
-            <div class="relative">
-              <input type="text" id="hdvVehicleComboboxInput" autocomplete="off"
-                onfocus="window.openVehicleDropdown()"
-                oninput="window.onVehicleComboboxInput(this.value)"
-                placeholder="🔍 Gõ số xe/tên lớp hoặc bấm ▼ để chọn..."
-                class="w-full rounded-xl border border-blue-400 bg-white px-3.5 py-2.5 pr-20 text-xs font-bold text-blue-900 placeholder-slate-400 focus:ring-2 focus:ring-blue-500 outline-none shadow-xs" />
-              
-              <div class="absolute right-1.5 top-1/2 -translate-y-1/2 flex items-center gap-1">
-                <button type="button" onclick="window.clearVehicleCombobox()" id="hdvVehicleClearBtn" class="hidden text-slate-400 hover:text-slate-600 font-bold px-1.5 py-0.5 text-xs rounded-full">✕</button>
-                <button type="button" onclick="window.toggleVehicleDropdown()" class="text-blue-600 hover:text-blue-800 px-2 py-1 text-xs font-bold flex items-center gap-0.5 rounded cursor-pointer">
-                  <span>▼</span>
-                </button>
+          <!-- 1 DÒNG DUY NHẤT: Vừa gõ tìm kiếm, vừa bấm chọn từ danh sách + NÚT MŨI TÊN XOAY TRÒN ĐỔI XE -->
+          <div class="flex items-center gap-1.5">
+            <div class="relative flex-1" id="hdvVehicleComboboxWrapper">
+              <div class="relative">
+                <input type="text" id="hdvVehicleComboboxInput" autocomplete="off"
+                  onfocus="window.openVehicleDropdown()"
+                  oninput="window.onVehicleComboboxInput(this.value)"
+                  onkeydown="window.onVehicleComboboxKeyDown(event)"
+                  placeholder="🔍 Bấm chọn xe/lớp hoặc gõ để tìm..."
+                  class="w-full rounded-xl border border-blue-400 bg-white px-3.5 py-2.5 pr-20 text-xs font-bold text-blue-900 placeholder-slate-400 focus:ring-2 focus:ring-blue-500 outline-none shadow-xs" />
+                
+                <div class="absolute right-1.5 top-1/2 -translate-y-1/2 flex items-center gap-1">
+                  <button type="button" onclick="window.clearSelectedVehicle()" id="clearVehicleInputBtn" class="hidden text-slate-400 hover:text-slate-600 font-bold px-1.5 py-0.5 text-xs rounded-full" title="Xóa chọn xe">✕</button>
+                  <button type="button" id="btnToggleVehicleDropdown" onclick="window.toggleVehicleDropdown()" class="text-blue-600 hover:text-blue-800 px-2 py-1 text-xs font-bold flex items-center gap-0.5 rounded cursor-pointer">
+                    <span>▼</span>
+                  </button>
+                </div>
+              </div>
+
+              <input type="hidden" id="hdvVehicleInput" />
+              <!-- Select ẩn giữ tương thích với toàn bộ hệ thống -->
+              <select id="hdvVehicleSelect" class="hidden"></select>
+
+              <!-- Dropdown Options List -->
+              <div id="hdvVehicleDropdownList" class="absolute left-0 right-0 top-full mt-1 bg-white border border-blue-200 rounded-xl shadow-xl max-h-56 overflow-y-auto z-50 hidden divide-y divide-slate-100">
+                <!-- Render động qua renderVehicleDropdownOptions() -->
               </div>
             </div>
 
-            <input type="hidden" id="hdvVehicleInput" />
-
-            <!-- Dropdown Options List -->
-            <div id="hdvVehicleDropdownList" class="absolute left-0 right-0 top-full mt-1 bg-white border border-blue-200 rounded-xl shadow-xl max-h-56 overflow-y-auto z-50 hidden divide-y divide-slate-100">
-              <!-- Render động qua renderVehicleDropdownOptions() -->
-            </div>
+            <!-- Nút mũi tên xoay tròn đổi xe cho HDV cạnh thanh chọn xe (bỏ khóa, đổi trực tiếp) -->
+            <button type="button" id="btnChangeVehicleHdv" onclick="window.handleHdvChangeVehicle()"
+              title="Bấm để đổi sang xe / lớp phụ trách khác"
+              class="shrink-0 h-[40px] px-2.5 sm:px-3 bg-blue-50 hover:bg-blue-100 border border-blue-300 hover:border-blue-400 text-blue-700 hover:text-blue-900 rounded-xl shadow-xs transition-all active:scale-95 flex items-center justify-center gap-1.5 cursor-pointer group">
+              <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-blue-600 group-hover:rotate-180 transition-transform duration-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/>
+                <path d="M3 3v5h5"/>
+                <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/>
+                <path d="M16 21h5v-5"/>
+              </svg>
+              <span class="text-[11px] font-bold">Đổi xe</span>
+            </button>
           </div>
 
-          <!-- Ô nhập xe tùy chỉnh nếu chưa có trong danh sách Excel -->
-          <div id="customVehicleBox" class="hidden mt-2 p-2 bg-amber-50 border border-amber-300 rounded-lg space-y-1.5">
-            <label class="block text-[10px] font-bold text-amber-800 uppercase">Nhập tên xe / lớp mới:</label>
-            <div class="flex gap-2">
-              <input type="text" id="hdvCustomVehicleInput" placeholder="Ví dụ: Xe 05, Lớp 11B2..."
-                class="flex-1 rounded-lg border border-amber-300 bg-white px-2.5 py-1.5 text-xs font-bold text-blue-900 focus:ring-2 focus:ring-amber-500 outline-none" />
-              <button type="button" onclick="window.confirmCustomVehicle()" class="px-3 py-1.5 bg-amber-500 hover:bg-amber-600 text-white font-bold text-xs rounded-lg shadow">
-                Xác nhận
-              </button>
-              <button type="button" onclick="window.cancelCustomVehicle()" class="px-2 py-1.5 bg-slate-200 hover:bg-slate-300 text-slate-700 text-xs rounded-lg">
-                Hủy
-              </button>
-            </div>
-          </div>
-          <p class="text-[10px] text-slate-500 mt-0.5" id="vehicleSelectHint">Danh sách xe/lớp được nạp tự động từ file Excel do điều hành tour tải lên</p>
+          <p class="text-[10px] text-slate-500 mt-1" id="vehicleSelectHint">Danh sách xe / lớp do Ban Quản trị nạp từ file Excel (HDV chọn đúng xe phụ trách)</p>
         </div>
 
         <div class="space-y-1.5">
@@ -390,27 +439,39 @@
             <label class="block text-[11px] font-semibold text-slate-600 mb-0.5">
               Biển số xe <span class="text-rose-500">*</span>
             </label>
-            <input type="text" id="licensePlateInput" placeholder="VD: 29B12345"
-              class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs font-semibold uppercase focus:ring-2 focus:ring-blue-500 outline-none" />
+            <input type="text" id="licensePlateInput" placeholder="VD: 29E-098.17"
+              oninput="window.onLicensePlateLookup(this.value, false)"
+              onblur="window.onLicensePlateLookup(this.value, true)"
+              class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs font-bold uppercase focus:ring-2 focus:ring-blue-500 outline-none" />
           </div>
         </div>
 
         <div class="grid grid-cols-2 gap-2">
           <div>
             <label class="block text-[11px] font-semibold text-slate-600 mb-0.5">
-              Tên Lái xe <span class="text-rose-500">*</span>
+              SĐT Lái xe (10 số đầu 0) <span class="text-rose-500">*</span>
             </label>
-            <input type="text" id="driverNameInput" placeholder="Tên lái xe"
-              class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs focus:ring-2 focus:ring-blue-500 outline-none" />
+            <input type="tel" id="driverPhoneInput" maxlength="15" placeholder="VD: 0916921299"
+              oninput="window.onDriverPhoneLookup(this.value, false)"
+              onblur="window.onDriverPhoneLookup(this.value, true)"
+              class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs font-bold font-mono focus:ring-2 focus:ring-blue-500 outline-none" />
           </div>
           <div>
             <label class="block text-[11px] font-semibold text-slate-600 mb-0.5">
-              SĐT Lái xe <span class="text-rose-500">*</span>
+              Tên Lái xe <span class="text-rose-500">*</span>
             </label>
-            <input type="tel" id="driverPhoneInput" placeholder="SĐT lái xe"
-              class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs focus:ring-2 focus:ring-blue-500 outline-none" />
+            <input type="text" id="driverNameInput" placeholder="Tự điền theo SĐT hoặc nhập"
+              oninput="window.syncQuickEvalHeader()"
+              class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs font-semibold focus:ring-2 focus:ring-blue-500 outline-none" />
           </div>
         </div>
+
+        <!-- Huy hiệu tra cứu tự động từ Quản lý Xe & Tài xế -->
+        <div id="qlxLookupStatusRow" class="flex flex-wrap items-center gap-1.5 text-[10px]">
+          <span id="qlxVehicleLookupBadge" class="hidden px-2 py-0.5 rounded-full font-bold"></span>
+          <span id="qlxDriverLookupBadge" class="hidden px-2 py-0.5 rounded-full font-bold"></span>
+        </div>
+
 
         <!-- BGH / Trưởng đoàn có cảnh báo xác nhận khi tick -->
         <div class="bg-slate-50 p-2.5 rounded-lg border border-slate-200">
@@ -663,6 +724,128 @@
 
         </div>
 
+        <!-- ĐÁNH GIÁ NHANH XE & LÁI XE TỔNG KẾT TOUR (ĐỒNG BỘ 2 CHIỀU VỚI MỤC 2 & QUẢN LÝ XE) -->
+        <div id="sec5QlxQuickEvalCard" class="bg-gradient-to-br from-emerald-50 to-teal-50/70 p-3 rounded-xl border border-emerald-200 space-y-2.5">
+          <div class="flex flex-wrap items-center justify-between gap-1 border-b border-emerald-200 pb-1.5">
+            <span class="text-xs font-extrabold text-emerald-950 flex items-center gap-1">
+              <span>🚗</span> 3. Tổng Kết & Đánh Giá Xe / Lái Xe
+            </span>
+            <span class="text-[10px] font-bold text-emerald-700 bg-white px-2 py-0.5 rounded-full border border-emerald-200">
+              Đồng bộ về Quản lý Xe
+            </span>
+          </div>
+
+          <div class="flex flex-wrap items-center justify-between gap-1.5 text-[11px] bg-white/80 px-2.5 py-1.5 rounded-lg border border-emerald-100">
+            <span>Biển số: <strong id="sec5PlateSummary" class="text-slate-900 uppercase">Chưa nhập</strong></span>
+            <span>Tài xế: <strong id="sec5DriverSummary" class="text-blue-900">Chưa nhập</strong></span>
+          </div>
+
+          <!-- Cảnh báo nếu thiếu thông số kỹ thuật xe -->
+          <div id="sec5MissingSpecsBanner" class="hidden bg-amber-50 border border-amber-300 rounded-lg p-2 flex items-center justify-between gap-2 text-[11px] text-amber-900">
+            <span>⚠️ Thiếu thông tin xe (<span id="sec5MissingSpecsList" class="font-bold"></span>). Vui lòng điền đủ bên dưới!</span>
+          </div>
+
+          <!-- THÔNG TIN XE BỔ SUNG (Ẩn các trường đã có dữ liệu từ hệ thống, chỉ hiện trường còn thiếu) -->
+          <div id="qlxVehicleEvalCard" class="bg-white/80 border border-emerald-200 rounded-xl p-2.5 space-y-2">
+            <div class="flex items-center justify-between border-b border-emerald-100 pb-1 gap-1">
+              <span class="text-[10px] font-extrabold text-emerald-900 uppercase flex items-center gap-1">
+                <span>🚘</span> Thông Tin Xe (Đồng bộ QL Xe)
+              </span>
+              <span id="qlxMissingSpecsCounter" class="text-[10px] font-bold text-slate-500"></span>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2">
+              <div id="wrapVehicleSeatType">
+                <label class="block text-[10px] font-bold text-slate-700 mb-0.5">
+                  Loại xe <span class="text-rose-500">*</span>
+                </label>
+                <select id="vehicleSeatTypeInput" onchange="window.onSeatTypeChangeForPresets(this.value); window.updateMissingSpecIndicators()"
+                  class="w-full rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-xs font-semibold text-slate-800 focus:ring-2 focus:ring-emerald-500 outline-none">
+                  <option value="">-- Chọn loại xe --</option>
+                  <option value="45 chỗ">45 chỗ</option>
+                  <option value="35 chỗ">35 chỗ</option>
+                  <option value="29 chỗ">29 chỗ</option>
+                  <option value="16 chỗ">16 chỗ</option>
+                  <option value="54 chỗ">54 chỗ</option>
+                  <option value="7 chỗ">7 chỗ</option>
+                  <option value="Khác">Khác</option>
+                </select>
+              </div>
+              <div id="wrapVehicleColor">
+                <label class="block text-[10px] font-bold text-slate-700 mb-0.5">
+                  Màu xe <span class="text-rose-500">*</span>
+                </label>
+                <input type="text" id="vehicleColorInput" placeholder="VD: Trắng, Đỏ, Bạc..."
+                  oninput="window.updateMissingSpecIndicators()"
+                  class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-800 focus:ring-2 focus:ring-emerald-500 outline-none" />
+              </div>
+            </div>
+
+            <div id="wrapVehicleModel">
+              <label class="block text-[10px] font-bold text-slate-700 mb-0.5">
+                Dòng xe <span class="text-rose-500">*</span>
+              </label>
+              <input type="text" id="vehicleModelInput" placeholder="VD: Hyundai Universe, Thaco Bluesky..."
+                oninput="window.updateMissingSpecIndicators()"
+                class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-800 focus:ring-2 focus:ring-emerald-500 outline-none" />
+              <div id="vehicleModelQuickChips" class="flex flex-wrap gap-1 mt-1"></div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label class="block text-[10px] font-bold text-slate-700 mb-0.5">
+                  Âm thanh (Mic/Loa) <span class="text-rose-500">*</span>
+                </label>
+                <select id="vehicleAudioInput" onchange="window.updateMissingSpecIndicators()"
+                  class="w-full rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-xs font-semibold text-slate-800 focus:ring-2 focus:ring-emerald-500 outline-none">
+                  <option value="">-- Chọn chất lượng --</option>
+                  <option value="Tốt">Tốt (✓ Mic & loa nét)</option>
+                  <option value="Kém">Kém (⚠️ Mic rè/hỏng)</option>
+                  <option value="Không có">Không có (✕ Không mic)</option>
+                </select>
+              </div>
+              <div id="wrapVehicleYear">
+                <label class="block text-[10px] font-bold text-slate-700 mb-0.5">
+                  Năm sản xuất
+                </label>
+                <input type="number" id="vehicleYearInput" min="2000" max="2035" placeholder="VD: 2022"
+                  oninput="window.updateMissingSpecIndicators()"
+                  class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-bold text-slate-800 focus:ring-2 focus:ring-emerald-500 outline-none" />
+              </div>
+            </div>
+
+            <input type="hidden" id="vehicleRankValue" value="" />
+            <input type="hidden" id="driverRankValue" value="" />
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <div class="space-y-1">
+              <label class="block text-[10px] font-bold text-slate-700 uppercase">Xếp hạng Xe <span class="text-rose-500">*</span></label>
+              <div class="flex gap-1.5" id="vRankGroupSec5">
+                <button type="button" class="qlx-rank-btn" data-rank="A" onclick="window.selectQlxRank('vehicle', 'A')">Hạng A</button>
+                <button type="button" class="qlx-rank-btn" data-rank="B" onclick="window.selectQlxRank('vehicle', 'B')">Hạng B</button>
+                <button type="button" class="qlx-rank-btn" data-rank="C" onclick="window.selectQlxRank('vehicle', 'C')">Hạng C</button>
+                <button type="button" class="qlx-rank-btn" data-rank="D" onclick="window.selectQlxRank('vehicle', 'D')">Hạng D</button>
+              </div>
+            </div>
+            <div class="space-y-1">
+              <label class="block text-[10px] font-bold text-slate-700 uppercase">Xếp hạng Lái xe <span class="text-rose-500">*</span></label>
+              <div class="flex gap-1.5" id="dRankGroupSec5">
+                <button type="button" class="qlx-rank-btn" data-rank="A" onclick="window.selectQlxRank('driver', 'A')">Hạng A</button>
+                <button type="button" class="qlx-rank-btn" data-rank="B" onclick="window.selectQlxRank('driver', 'B')">Hạng B</button>
+                <button type="button" class="qlx-rank-btn" data-rank="C" onclick="window.selectQlxRank('driver', 'C')">Hạng C</button>
+                <button type="button" class="qlx-rank-btn" data-rank="D" onclick="window.selectQlxRank('driver', 'D')">Hạng D</button>
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <input type="text" id="qlxEvalNotesSec5" placeholder="Nhận xét nhanh chất lượng xe, loa mic & thái độ lái xe..."
+              oninput="window.syncQlxNotes('sec5', this.value)"
+              class="w-full rounded-lg border border-emerald-200 bg-white px-2.5 py-1.5 text-xs text-slate-800 focus:ring-2 focus:ring-emerald-500 outline-none" />
+          </div>
+        </div>
+
         <!-- Nút Kết thúc tour (Thẻ màu đỏ) -->
         <div class="pt-1">
           <button type="button" id="btnEndTour" onclick="window.handleEndTourAction()"
@@ -670,14 +853,14 @@
             ⏹️ KẾT THÚC TOUR
           </button>
           <p id="endTourConditionNote" class="text-[10px] text-slate-500 text-center mt-1">
-            * Chỉ có thể kết thúc khi có <strong>Ảnh Feedback</strong> HOẶC <strong>Giáo viên đã xác nhận phiếu</strong>.
+            * Bắt buộc có <strong>Ảnh Feedback</strong> HOẶC <strong>Phiếu ĐG của GV</strong> và hoàn thành <strong>Đánh giá Xe & Lái xe</strong>.
           </p>
         </div>
       </div>
     </section>
 
     <!-- ==========================================
-         TAB 2: PHÂN HỆ TỔNG HỢP BÁO CÁO (SUMMARY)
+         TAB 2: PHÂN HỆ ĐIỀU HÀNH BÁO CÁO (ĐIỀU HÀNH)
          ========================================== -->
     
 
@@ -699,11 +882,16 @@
           </h2>
         </div>
         
-        <div class="flex items-center gap-2">
+        <div class="flex items-center gap-2 flex-wrap">
           <button type="button" onclick="window.loadSummaryDashboard()"
             class="bg-blue-600 hover:bg-blue-700 text-white font-bold px-3 py-1.5 rounded-lg text-xs shadow flex items-center gap-1 cursor-pointer">
             <span>🔄</span> Làm mới dữ liệu
           </button>
+          <a href="https://khanhle90.github.io/quanlyxe/" target="_blank" rel="noopener noreferrer"
+            class="viewer-hide bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-3 py-1.5 rounded-lg text-xs shadow flex items-center gap-1.5 cursor-pointer transition active:scale-95 border border-emerald-500"
+            title="Chuyển sang phần mềm Quản lý Xe & Lái xe">
+            <span>🚗</span> Quản lý Xe & Lái xe <span class="text-[10px]">↗</span>
+          </a>
           <button type="button" id="btnShareViewerLink" onclick="window.copyViewerShareLink()"
             class="hidden viewer-hide bg-indigo-600 hover:bg-indigo-700 text-white font-bold px-3 py-1.5 rounded-lg text-xs shadow flex items-center gap-1 cursor-pointer transition active:scale-95"
             title="Sao chép đường link giao diện xem dành riêng cho BGH & Thành viên đoàn">
@@ -858,10 +1046,10 @@
           </div>
         </div>
 
-        <div class="overflow-x-auto">
-          <table class="w-full text-left border-collapse text-xs whitespace-nowrap">
-            <thead>
-              <tr class="bg-slate-800 text-white font-bold">
+        <div id="summaryTableScrollWrap" class="overflow-auto max-h-[calc(100vh-140px)] border-t border-slate-200">
+          <table id="summaryVehiclesTable" class="w-full text-left border-collapse text-xs whitespace-nowrap">
+            <thead class="sticky top-0 z-20">
+              <tr class="bg-slate-800 text-white font-bold shadow-sm">
                 <th class="py-2.5 px-3 sticky-col">Số xe</th>
                 <th class="py-2.5 px-3">Trạng thái xe</th>
                 <th class="py-2.5 px-3 text-center">Tổng HS</th>
@@ -1205,6 +1393,17 @@
         </p>
       </div>
 
+      <!-- Khung cảnh báo khi phát hiện Thiết bị của HDV (Ngăn khả năng tự điền) -->
+      <div id="hdvDeviceWarningBanner" class="hidden bg-rose-50 border-2 border-rose-500 p-4 rounded-2xl shadow-md space-y-1.5 animate-pulse">
+        <div class="flex items-center gap-2 text-rose-800 font-black text-sm uppercase">
+          <span class="text-xl">⚠️</span>
+          <span>THIẾT BỊ NÀY LÀ MÁY CỦA HƯỚNG DẪN VIÊN</span>
+        </div>
+        <p class="text-xs text-rose-700 leading-relaxed font-semibold">
+          Để đề phòng HDV làm giả đánh giá, HDV không thể tự điền Phiếu đánh giá chất lượng chương trình. Vui lòng gửi link để Giáo viên tự điền và xác nhận trên thiết bị của Giáo viên!
+        </p>
+      </div>
+
       <!-- Khung cảnh báo khi phiếu ĐÃ ĐƯỢC XÁC NHẬN (KHÓA DỮ LIỆU ĐỐI CHIẾU) -->
       <div id="teacherEvalLockedBanner" class="hidden bg-emerald-50 border-2 border-emerald-500 p-4 rounded-2xl shadow-md space-y-1.5">
         <div class="flex items-center gap-2 text-emerald-800 font-black text-sm uppercase">
@@ -1221,27 +1420,66 @@
       </div>
 
       <!-- PHẦN I: THÔNG TIN CHUNG -->
-      <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200 space-y-3">
-        <div class="flex items-center gap-2 border-b border-slate-200 pb-2">
+      <div class="bg-white p-4 sm:p-5 rounded-2xl shadow-sm border border-slate-200 space-y-2.5">
+        <div class="flex items-center gap-2 border-b border-slate-200 pb-2.5">
           <span class="w-6 h-6 rounded-full bg-blue-100 text-blue-700 font-black text-xs flex items-center justify-center">I</span>
-          <h3 class="font-bold text-slate-800 text-xs uppercase tracking-wide">Thông Tin Chung</h3>
+          <h3 class="font-bold text-slate-800 text-xs sm:text-sm uppercase tracking-wide">Thông Tin Chung</h3>
         </div>
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-          <div>
-            <label class="block text-slate-500 font-semibold mb-1">Tên trường (ghi rõ phân hiệu):</label>
-            <input type="text" id="tfSchoolName" readonly class="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 font-bold text-slate-800" />
+
+        <!-- Hidden inputs để giữ nguyên tương thích cho các hàm đọc .value trong JS -->
+        <input type="hidden" id="tfSchoolName" />
+        <input type="hidden" id="tfLocation" />
+        <input type="hidden" id="tfDate" />
+        <input type="hidden" id="tfOrganizer" value="Công ty cổ phần Viện Khoa Học An toàn và Trung tâm ABA" />
+        <input type="hidden" id="tfHdvName" />
+        <input type="hidden" id="tfHdvPhone" />
+        <input type="hidden" id="tfLicensePlate" />
+        <input type="hidden" id="tfDriverName" />
+        <input type="hidden" id="tfDriverPhone" />
+
+        <!-- Hiển thị dưới dạng chữ bình thường, không hiển thị ô điền và không thể sửa -->
+        <div class="space-y-2 text-xs sm:text-sm text-slate-700">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <div>
+              <span class="text-slate-500 font-medium">Tên trường (ghi rõ phân hiệu):</span>
+              <span id="tfSchoolNameDisplay" class="font-bold text-slate-900 ml-1.5">-</span>
+            </div>
+            <div>
+              <span class="text-slate-500 font-medium">Địa điểm:</span>
+              <span id="tfLocationDisplay" class="font-bold text-slate-900 ml-1.5">-</span>
+            </div>
           </div>
-          <div>
-            <label class="block text-slate-500 font-semibold mb-1">Địa điểm:</label>
-            <input type="text" id="tfLocation" readonly class="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 font-bold text-slate-800" />
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <div>
+              <span class="text-slate-500 font-medium">Thời gian:</span>
+              <span id="tfDateDisplay" class="font-bold text-slate-900 ml-1.5">-</span>
+            </div>
+            <div>
+              <span class="text-slate-500 font-medium">Đơn vị tổ chức:</span>
+              <span id="tfOrganizerDisplay" class="font-bold text-blue-900 ml-1.5">Công ty cổ phần Viện Khoa Học An toàn và Trung tâm ABA</span>
+            </div>
           </div>
-          <div>
-            <label class="block text-slate-500 font-semibold mb-1">Thời gian:</label>
-            <input type="text" id="tfDate" readonly class="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 font-bold text-slate-800" />
+
+          <!-- Dòng Hướng dẫn viên (ghi chung 1 dòng) -->
+          <div class="pt-2 border-t border-dashed border-slate-200">
+            <span class="text-slate-500 font-medium">Họ tên HDV:</span>
+            <span id="tfHdvNameDisplay" class="font-bold text-slate-900 ml-1">-</span>
+            <span class="mx-2 text-slate-300 font-normal">-</span>
+            <span class="text-slate-500 font-medium">SĐT HDV:</span>
+            <span id="tfHdvPhoneDisplay" class="font-bold text-indigo-700 ml-1">-</span>
           </div>
-          <div>
-            <label class="block text-slate-500 font-semibold mb-1">Đơn vị tổ chức:</label>
-            <input type="text" id="tfOrganizer" readonly value="Công ty cổ phần Viện Khoa Học An toàn và Trung tâm ABA" class="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 font-bold text-blue-900" />
+
+          <!-- Dòng Lái xe (ghi chung 1 dòng) -->
+          <div class="pt-1.5 border-t border-dashed border-slate-200">
+            <span class="text-slate-500 font-medium">Biển số xe:</span>
+            <span id="tfLicensePlateDisplay" class="font-bold text-slate-900 ml-1">-</span>
+            <span class="mx-2 text-slate-300 font-normal">-</span>
+            <span class="text-slate-500 font-medium">Tên lái xe:</span>
+            <span id="tfDriverNameDisplay" class="font-bold text-slate-900 ml-1">-</span>
+            <span class="mx-2 text-slate-300 font-normal">-</span>
+            <span class="text-slate-500 font-medium">SĐT lái xe:</span>
+            <span id="tfDriverPhoneDisplay" class="font-bold text-indigo-700 ml-1">-</span>
           </div>
         </div>
       </div>
@@ -1409,7 +1647,7 @@
 
       <!-- Nút Gửi Phiếu Đánh Giá -->
       <div id="tfSubmitArea" class="pt-2">
-        <button type="button" onclick="window.openTeacherSubmitConfirmationModal()"
+        <button type="button" id="btnOpenTeacherSubmit" onclick="window.openTeacherSubmitConfirmationModal()"
           class="w-full bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 active:scale-[0.99] text-white font-extrabold py-3.5 px-6 rounded-2xl text-sm shadow-xl shadow-emerald-600/30 transition flex items-center justify-center gap-2 cursor-pointer">
           <span>📤</span> GỬI PHIẾU ĐÁNH GIÁ CHẤT LƯỢNG
         </button>
@@ -1516,6 +1754,11 @@
             <span>TỔNG QUÂN SỐ TOÀN XE:</span>
             <span id="endTourTotalPeople">0 người</span>
           </div>
+        </div>
+
+        <!-- Tóm tắt đánh giá Xe & Lái xe đồng bộ về Quản lý Xe -->
+        <div id="endTourQlxSummary" class="bg-emerald-50 border border-emerald-200 rounded-xl p-2.5 text-[11px] space-y-1">
+          <!-- Render động trong handleEndTourAction() -->
         </div>
 
         <!-- Hiển thị toàn bộ các tờ Feedback đã đính kèm -->
@@ -1780,38 +2023,63 @@
        MODAL: KÍNH NGẮM CHỤP ẢNH CAMERA TRỰC TIẾP
        ============================================================== -->
   
-  <!-- Modal Đăng nhập / Cố định tài khoản HDV lần đầu -->
+  <!-- Modal Đăng nhập / Xác thực nhân sự lần đầu -->
   <div id="hdvLoginModal" class="fixed inset-0 bg-slate-900/80 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
-    <div class="bg-white rounded-2xl max-w-sm w-full p-5 shadow-2xl space-y-4">
-      <div class="text-center space-y-1">
-        <div class="w-12 h-12 bg-blue-100 text-blue-700 rounded-full flex items-center justify-center mx-auto text-2xl font-bold">
-          🧑‍💼
+    <div class="bg-white rounded-2xl w-full max-w-sm p-5 shadow-2xl max-h-[95vh] overflow-y-auto">
+      <div class="text-center mb-3">
+        <div class="w-12 h-12 bg-indigo-100 text-indigo-600 rounded-full flex items-center justify-center mx-auto mb-1.5">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75m-3-7.036A11.959 11.959 0 013.598 6 11.99 11.99 0 003 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285z" />
+          </svg>
         </div>
-        <h3 class="text-base font-black text-slate-800">Đăng Nhập Hướng Dẫn Viên</h3>
-        <p class="text-xs text-slate-500">Vui lòng nhập Họ tên và Số điện thoại (tài khoản) để nhận nhiệm vụ tour</p>
+        <h3 class="text-lg font-bold text-slate-800">Xác Thực Nhân Sự</h3>
+        <p class="text-xs text-slate-500">Đối chiếu dữ liệu thời gian thực với Data gốc</p>
+      </div>
+
+      <div class="bg-indigo-50/70 p-3 rounded-xl border border-indigo-200 mb-3 space-y-2">
+        <label class="block text-xs font-bold text-indigo-900">
+          Tra cứu nhanh bằng Số điện thoại
+        </label>
+        <div class="flex gap-1.5">
+          <input type="tel" id="lookupPhoneInput" placeholder="Nhập SĐT (VD: 0389975487)"
+            class="flex-1 px-3 py-2 text-sm rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white" />
+          <button type="button" onclick="window.handleLookupPhone()" id="btnLookupPhone"
+            class="bg-indigo-600 hover:bg-indigo-700 text-white text-xs px-3 py-2 rounded-lg font-bold whitespace-nowrap shadow">
+            Tìm &amp; Điền
+          </button>
+        </div>
+        <div id="lookupStatus" class="text-[11px] font-medium hidden"></div>
+
+        <div class="pt-2 border-t border-indigo-200/60 text-[11px] text-slate-600 space-y-1.5 leading-snug">
+          <p>Nếu SĐT bạn chưa được đăng ký, hãy điền đầy đủ form thông tin sau trước khi đăng nhập:</p>
+          <a href="https://khanhle90.github.io/dienthongtinnhansu/" target="_blank" rel="noopener noreferrer"
+            class="w-full bg-indigo-600 hover:bg-indigo-700 text-white py-1.5 px-3 rounded-lg font-bold flex items-center justify-center gap-1.5 shadow-sm text-xs">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L6.832 19.82a4.5 4.5 0 01-1.897 1.13l-2.685.8.8-2.685a4.5 4.5 0 011.13-1.897L16.863 4.487zm0 0L19.5 7.125" />
+            </svg>
+            <span>Mở Form Đăng Ký Thông Tin</span>
+          </a>
+          <p class="text-[10px] text-indigo-800 italic font-medium">Sau khi điền xong bạn kiểm tra thử, nếu hiện thông tin theo SĐT thì chờ thêm 30-60 giây để hệ thống cập nhật dữ liệu.</p>
+        </div>
       </div>
 
       <div class="space-y-3">
         <div>
-          <label class="block text-xs font-bold text-slate-700 mb-1">Họ và tên HDV *</label>
-          <input type="text" id="hdvModalNameInput" placeholder="Ví dụ: Nguyễn Văn A"
-            class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-bold focus:ring-2 focus:ring-blue-500 outline-none" />
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Mã nhân sự</label>
+          <input type="text" id="loginMaCTV" placeholder="NHẬP MÃ NHÂN SỰ"
+            class="w-full px-3 py-2 text-sm uppercase rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
         </div>
         <div>
-          <label class="block text-xs font-bold text-slate-700 mb-1">Số điện thoại (Tài khoản) *</label>
-          <input type="tel" id="hdvModalPhoneInput" placeholder="Ví dụ: 0912345678"
-            class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-bold focus:ring-2 focus:ring-blue-500 outline-none" />
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Họ và tên</label>
+          <input type="text" id="loginHoTen" placeholder="Nhập đầy đủ họ và tên"
+            class="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
         </div>
-
-        <div class="bg-amber-50 border border-amber-200 rounded-xl p-2.5 text-[11px] text-amber-800 leading-relaxed">
-          🔒 <b>Cố định thiết bị:</b> Thông tin tài khoản HDV sẽ được lưu cố định trên thiết bị này trong suốt hành trình tour. Chỉ Quản trị viên có mã PIN mới có thể đổi tài khoản.
-        </div>
+        <div id="loginError" class="text-xs text-red-600 hidden font-medium"></div>
+        <button type="button" onclick="window.confirmHdvLoginModal()" id="btnLoginSubmit"
+          class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-2.5 rounded-lg text-sm shadow flex justify-center items-center">
+          Xác Nhận Đăng Nhập
+        </button>
       </div>
-
-      <button type="button" onclick="window.confirmHdvLoginModal()"
-        class="w-full bg-blue-600 hover:bg-blue-700 text-white font-black py-2.5 rounded-xl text-xs shadow-lg transition">
-        🚀 Xác nhận & Bắt đầu làm việc
-      </button>
     </div>
   </div>
 
@@ -1958,6 +2226,17 @@
       if (!rawInput) return '';
       let s = rawInput.trim().replace(/\s+/g, ' ');
       if (!s) return '';
+      // Khớp chính xác với danh sách lớp/xe đã nạp nếu có
+      if (typeof currentLoadedProgramClasses !== 'undefined' && Array.isArray(currentLoadedProgramClasses)) {
+        const sLower = s.toLowerCase();
+        const sNoTone = typeof removeVietnameseTones === 'function' ? removeVietnameseTones(sLower) : sLower;
+        const matched = currentLoadedProgramClasses.find(c => {
+          const cName = String(c.className || '');
+          const cLower = cName.toLowerCase();
+          return cLower === sLower || (typeof removeVietnameseTones === 'function' && removeVietnameseTones(cLower) === sNoTone);
+        });
+        if (matched) return matched.className;
+      }
       if (/^\d+$/.test(s)) return 'Xe ' + s;
       if (/^xe(\s+|$)/i.test(s)) return 'Xe ' + s.replace(/^xe\s*/i, '').trim();
       if (/^(lớp|lop)(\s+|$)/i.test(s)) return 'Lớp ' + s.replace(/^(lớp|lop)\s*/i, '').trim();
@@ -1999,71 +2278,125 @@
       const vehicleSelect = document.getElementById('hdvVehicleSelect');
       const vehicleInput = document.getElementById('hdvVehicleInput');
       const comboboxInput = document.getElementById('hdvVehicleComboboxInput');
-      const badge = document.getElementById('deviceLockBadge');
-      const unlockBtn = document.getElementById('unlockVehicleBtn');
       const clearBtn = document.getElementById('clearVehicleInputBtn');
+      const toggleBtn = document.getElementById('btnToggleVehicleDropdown');
+      const lockBadge = document.getElementById('deviceLockBadge');
 
       if (lockedVehicle) {
         if (vehicleInput) vehicleInput.value = lockedVehicle;
         if (comboboxInput) {
           comboboxInput.value = lockedVehicle;
+          // Khóa chọn xe sau khi đã chọn xong - chỉ mở lại khi bấm nút Đổi xe
           comboboxInput.disabled = true;
-          comboboxInput.classList.add('bg-slate-100', 'cursor-not-allowed');
+          comboboxInput.classList.add('bg-slate-100', 'text-slate-700', 'cursor-not-allowed', 'border-slate-300');
+          comboboxInput.classList.remove('bg-white', 'text-blue-900', 'border-blue-400');
+          comboboxInput.title = "Xe đã được khóa sau khi chọn. Bấm nút 'Đổi xe' bên cạnh để chọn xe khác.";
         }
         if (clearBtn) clearBtn.classList.add('hidden');
+        if (toggleBtn) toggleBtn.classList.add('opacity-40', 'cursor-not-allowed');
+        if (lockBadge) lockBadge.classList.remove('hidden');
+
         if (vehicleSelect) {
           let opt = Array.from(vehicleSelect.options).find(o => o.value === lockedVehicle || normalizeVehicleKey(o.value) === normalizeVehicleKey(lockedVehicle));
           if (!opt && lockedVehicle) {
             opt = document.createElement('option');
             opt.value = lockedVehicle;
             opt.textContent = lockedVehicle;
-            const customOpt = vehicleSelect.querySelector('option[value="__custom__"]');
-            if (customOpt) vehicleSelect.insertBefore(opt, customOpt);
-            else vehicleSelect.appendChild(opt);
+            vehicleSelect.appendChild(opt);
           }
           if (opt) vehicleSelect.value = opt.value;
           vehicleSelect.disabled = true;
         }
-        if (badge) {
-          badge.classList.remove('hidden');
-          badge.textContent = '🔒 Đã nhớ: ' + lockedVehicle;
-        }
-        if (unlockBtn) unlockBtn.classList.remove('hidden');
       } else {
         if (comboboxInput) {
           comboboxInput.disabled = false;
-          comboboxInput.classList.remove('bg-slate-100', 'cursor-not-allowed');
+          comboboxInput.classList.remove('bg-slate-100', 'text-slate-700', 'cursor-not-allowed', 'border-slate-300');
+          comboboxInput.classList.add('bg-white', 'text-blue-900', 'border-blue-400');
+          comboboxInput.removeAttribute('title');
           if (clearBtn) clearBtn.classList.toggle('hidden', !comboboxInput.value);
         }
+        if (toggleBtn) toggleBtn.classList.remove('opacity-40', 'cursor-not-allowed');
+        if (lockBadge) lockBadge.classList.add('hidden');
         if (vehicleSelect) {
           vehicleSelect.disabled = false;
         }
-        if (badge) badge.classList.add('hidden');
-        if (unlockBtn) unlockBtn.classList.add('hidden');
       }
     }
 
     function unlockVehicleForCurrentTour() {
-      const progId = document.getElementById('hdvProgramSelect').value;
-      if (!progId || !confirm('Bạn có chắc muốn đổi sang xe/lớp khác?')) return;
-      const map = getLockedMap();
-      delete map[progId];
-      localStorage.setItem(LS_LOCKED_VEHICLES, JSON.stringify(map));
-      applyLockUiState(progId);
-      const vehicleSelect = document.getElementById('hdvVehicleSelect');
-      if (vehicleSelect) vehicleSelect.value = '';
-      const vehicleInput = document.getElementById('hdvVehicleInput');
-      if (vehicleInput) vehicleInput.value = '';
+      handleHdvChangeVehicle();
+    }
+
+    // ==============================================================
+    // TÍNH NĂNG ĐỔI XE CHO HDV (BẤM ĐỔI XE ĐỂ MỞ KHÓA CHỌN XE KHÁC)
+    // ==============================================================
+    function handleHdvChangeVehicle() {
+      const progId = document.getElementById('hdvProgramSelect')?.value || '';
+      if (progId) {
+        const map = getLockedMap();
+        delete map[progId];
+        localStorage.setItem(LS_LOCKED_VEHICLES, JSON.stringify(map));
+      }
+
       const comboboxInput = document.getElementById('hdvVehicleComboboxInput');
       if (comboboxInput) {
+        comboboxInput.disabled = false;
+        comboboxInput.classList.remove('bg-slate-100', 'text-slate-700', 'cursor-not-allowed', 'border-slate-300');
+        comboboxInput.classList.add('bg-white', 'text-blue-900', 'border-blue-400');
+        comboboxInput.removeAttribute('title');
         comboboxInput.value = '';
+        comboboxInput.placeholder = '🔍 Chọn xe / lớp trong danh sách...';
         comboboxInput.focus();
       }
+
+      const toggleBtn = document.getElementById('btnToggleVehicleDropdown');
+      if (toggleBtn) toggleBtn.classList.remove('opacity-40', 'cursor-not-allowed');
+
+      const vehicleInput = document.getElementById('hdvVehicleInput');
+      if (vehicleInput) vehicleInput.value = '';
+
+      const vehicleSelect = document.getElementById('hdvVehicleSelect');
+      if (vehicleSelect) {
+        vehicleSelect.disabled = false;
+        vehicleSelect.value = '';
+      }
+
       const clearBtn = document.getElementById('clearVehicleInputBtn');
       if (clearBtn) clearBtn.classList.add('hidden');
+
+      const badge = document.getElementById('deviceLockBadge');
+      if (badge) badge.classList.add('hidden');
+
+      // Reset form dữ liệu xe cũ
       resetVehicleFormFields();
       resetHdvAttendanceView();
-      openVehicleDropdown();
+
+      closeChangeVehicleModal();
+      showToast('Đã mở khóa chọn xe! Vui lòng bấm chọn xe / lớp phụ trách mới.', 'info');
+      
+      // Mở dropdown chọn xe ngay (trì hoãn 20ms để tránh sự kiện click vừa bấm làm đóng dropdown)
+      setTimeout(() => {
+        const inp = document.getElementById('hdvVehicleComboboxInput');
+        if (inp) inp.focus();
+        renderVehicleDropdownOptions('');
+        openVehicleDropdown(true);
+      }, 20);
+    }
+
+    function openChangeVehicleModal() {
+      handleHdvChangeVehicle();
+    }
+
+    function closeChangeVehicleModal() {
+      const modal = document.getElementById('changeVehicleHdvModal');
+      if (modal) {
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+      }
+    }
+
+    async function confirmHdvChangeVehicle() {
+      handleHdvChangeVehicle();
     }
 
     function syncHdvName() {
@@ -2124,8 +2457,8 @@
         if (badgeContainer) badgeContainer.innerHTML = '';
 
         if (modal && (!savedName || !savedPhone || !isLocked)) {
-          const mName = document.getElementById('hdvModalNameInput');
-          const mPhone = document.getElementById('hdvModalPhoneInput');
+          const mName = document.getElementById('loginHoTen');
+          const mPhone = document.getElementById('lookupPhoneInput');
           if (mName && savedName) mName.value = savedName;
           if (mPhone && savedPhone) mPhone.value = savedPhone;
           modal.classList.remove('hidden');
@@ -2134,26 +2467,114 @@
       }
     }
 
-    function confirmHdvLoginModal() {
-      const name = document.getElementById('hdvModalNameInput').value.trim();
-      const phone = document.getElementById('hdvModalPhoneInput').value.trim();
+    const AUTH_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbySYCvcT5YlGk_7aPKqUQYeYmko93k7Bby9bvnuKoNNkieQeKwQ8OQEtYllNlgYHsKFZw/exec";
 
-      if (!name) return showToast('Vui lòng nhập Họ tên HDV!', 'error');
-      if (!phone) return showToast('Vui lòng nhập Số điện thoại HDV!', 'error');
+    async function handleLookupPhone() {
+      const phone = (document.getElementById('lookupPhoneInput')?.value || '').trim();
+      const status = document.getElementById('lookupStatus');
+      const btn = document.getElementById('btnLookupPhone');
 
-      localStorage.setItem(LS_HDV_NAME, name);
-      localStorage.setItem(LS_HDV_PHONE, phone);
-      localStorage.setItem(LS_HDV_LOCKED, '1');
-
-      const modal = document.getElementById('hdvLoginModal');
-      if (modal) {
-        modal.classList.add('hidden');
-        modal.classList.remove('flex');
+      if (!phone) {
+        status.innerText = 'Vui lòng nhập số điện thoại!';
+        status.className = 'text-[11px] font-semibold text-red-600 block';
+        return;
       }
 
-      checkAndApplyHdvAuth();
-      initTeacherEvaluationMode();
-      showToast(`Chào mừng HDV ${name}! Đã khóa cố định tài khoản trên thiết bị.`, 'success');
+      btn.disabled = true;
+      btn.innerText = 'Đang tìm...';
+      status.innerText = 'Đang tra cứu Data gốc...';
+      status.className = 'text-[11px] font-medium text-amber-600 block';
+
+      try {
+        const res = await fetch(`${AUTH_SCRIPT_URL}?action=lookupByPhone&phone=${encodeURIComponent(phone)}`);
+        const data = await res.json();
+
+        if (data.success && data.user) {
+          document.getElementById('loginMaCTV').value = data.user.maCTV || '';
+          document.getElementById('loginHoTen').value = data.user.hoTen || '';
+          status.innerText = `✓ Đã tìm thấy: ${data.user.hoTen} (${data.user.maCTV})`;
+          status.className = 'text-[11px] font-bold text-emerald-600 block';
+        } else {
+          status.innerText = data.message || 'Không tìm thấy số điện thoại!';
+          status.className = 'text-[11px] font-bold text-red-600 block';
+        }
+      } catch (err) {
+        status.innerText = 'Lỗi kết nối tra cứu: ' + err.message;
+        status.className = 'text-[11px] font-bold text-red-600 block';
+      } finally {
+        btn.disabled = false;
+        btn.innerText = 'Tìm & Điền';
+      }
+    }
+
+    document.getElementById('lookupPhoneInput')?.addEventListener('input', function (e) {
+      const val = e.target.value.replace(/\D/g, '');
+      if (val.length === 10) handleLookupPhone();
+    });
+
+    async function confirmHdvLoginModal() {
+      const maCTV = (document.getElementById('loginMaCTV')?.value || '').trim();
+      const hoTen = (document.getElementById('loginHoTen')?.value || '').trim();
+      const phoneInput = (document.getElementById('lookupPhoneInput')?.value || '').trim();
+      const errBox = document.getElementById('loginError');
+      const btn = document.getElementById('btnLoginSubmit');
+
+      if (!maCTV || !hoTen) {
+        if (errBox) {
+          errBox.innerText = 'Vui lòng nhập đầy đủ Mã nhân sự và Họ tên!';
+          errBox.classList.remove('hidden');
+        }
+        return;
+      }
+
+      if (errBox) errBox.classList.add('hidden');
+      if (btn) {
+        btn.disabled = true;
+        btn.innerText = 'Đang đối chiếu dữ liệu...';
+      }
+
+      try {
+        const res = await fetch(AUTH_SCRIPT_URL, {
+          method: 'POST',
+          body: JSON.stringify({ action: 'verifyUser', maCTV, hoTen, sdt: phoneInput })
+        });
+        const data = await res.json();
+
+        if (data.success && data.user) {
+          const verifiedName = data.user.hoTen || hoTen;
+          const verifiedPhone = data.user.sdt || phoneInput || maCTV;
+
+          localStorage.setItem(LS_HDV_NAME, verifiedName);
+          localStorage.setItem(LS_HDV_PHONE, verifiedPhone);
+          localStorage.setItem(LS_HDV_LOCKED, '1');
+          localStorage.setItem('aba_user_profile', JSON.stringify(data.user));
+
+          const modal = document.getElementById('hdvLoginModal');
+          if (modal) {
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+          }
+
+          checkAndApplyHdvAuth();
+          initTeacherEvaluationMode();
+          showToast(`Chào mừng ${verifiedName}! Đã xác thực & khóa cố định tài khoản trên thiết bị.`, 'success');
+        } else {
+          if (errBox) {
+            errBox.innerText = data.message || 'Không tìm thấy dữ liệu nhân sự phù hợp!';
+            errBox.classList.remove('hidden');
+          }
+        }
+      } catch (err) {
+        if (errBox) {
+          errBox.innerText = 'Lỗi kết nối máy chủ xác thực: ' + err.message;
+          errBox.classList.remove('hidden');
+        }
+      } finally {
+        if (btn) {
+          btn.disabled = false;
+          btn.innerText = 'Xác Nhận Đăng Nhập';
+        }
+      }
     }
 
     async function requestHdvLogout() {
@@ -2339,12 +2760,14 @@
     // ==============================================================
     let isVehicleDropdownOpen = false;
 
-    function openVehicleDropdown() {
+    function openVehicleDropdown(forceAll = false) {
       const list = document.getElementById('hdvVehicleDropdownList');
       if (!list) return;
       const input = document.getElementById('hdvVehicleComboboxInput');
       if (input && input.disabled) return;
-      renderVehicleDropdownOptions(input ? input.value : '');
+      const curVal = input ? input.value.trim() : '';
+      const isExactMatch = (currentLoadedProgramClasses || []).some(c => c.className === curVal);
+      renderVehicleDropdownOptions((forceAll || isExactMatch) ? '' : curVal);
       list.classList.remove('hidden');
       isVehicleDropdownOpen = true;
     }
@@ -2356,17 +2779,20 @@
     }
 
     function toggleVehicleDropdown() {
+      const input = document.getElementById('hdvVehicleComboboxInput');
+      if (input && input.disabled) {
+        return showToast("Xe đã được khóa sau khi chọn. Bấm nút 'Đổi xe' bên cạnh để chọn xe khác.", 'info');
+      }
       if (isVehicleDropdownOpen) {
         closeVehicleDropdown();
       } else {
-        const input = document.getElementById('hdvVehicleComboboxInput');
         if (input) input.focus();
-        openVehicleDropdown();
+        openVehicleDropdown(true);
       }
     }
 
     function onVehicleComboboxInput(val) {
-      const clearBtn = document.getElementById('clearVehicleInputBtn');
+      const clearBtn = document.getElementById('clearVehicleInputBtn') || document.getElementById('hdvVehicleClearBtn');
       if (clearBtn) {
         clearBtn.classList.toggle('hidden', !val);
       }
@@ -2374,11 +2800,39 @@
       renderVehicleDropdownOptions(val);
     }
 
+    function onVehicleComboboxKeyDown(event) {
+      if (event.key === 'Enter') {
+        event.preventDefault();
+        const input = document.getElementById('hdvVehicleComboboxInput');
+        const raw = input ? input.value.trim() : '';
+        if (!raw) return;
+
+        const items = (currentLoadedProgramClasses && currentLoadedProgramClasses.length > 0)
+          ? currentLoadedProgramClasses
+          : [];
+        const qLower = raw.toLowerCase();
+        const qNoTone = typeof removeVietnameseTones === 'function' ? removeVietnameseTones(qLower) : qLower;
+        const match = items.find(c => {
+          const cLower = String(c.className || '').toLowerCase();
+          return cLower === qLower || (typeof removeVietnameseTones === 'function' && removeVietnameseTones(cLower) === qNoTone);
+        });
+
+        if (match) {
+          selectVehicleFromCombobox(match.className);
+        } else {
+          showToast('Vui lòng chọn đúng xe / lớp trong danh sách do Quản trị tạo!', 'warning');
+        }
+      } else if (event.key === 'Escape') {
+        closeVehicleDropdown();
+      }
+    }
+
     function renderVehicleDropdownOptions(filterText) {
       const list = document.getElementById('hdvVehicleDropdownList');
       if (!list) return;
-      const q = String(filterText || '').trim().toLowerCase();
-      const qNoTone = removeVietnameseTones(q);
+      const rawText = String(filterText || '').trim();
+      const q = rawText.toLowerCase();
+      const qNoTone = typeof removeVietnameseTones === 'function' ? removeVietnameseTones(q) : q;
 
       list.innerHTML = '';
 
@@ -2391,7 +2845,7 @@
       items.forEach(c => {
         const cName = String(c.className || '');
         const cLower = cName.toLowerCase();
-        const cNoTone = removeVietnameseTones(cLower);
+        const cNoTone = typeof removeVietnameseTones === 'function' ? removeVietnameseTones(cLower) : cLower;
 
         // Khớp tìm kiếm cả có dấu và không dấu
         if (q !== '' && !cLower.includes(q) && !cNoTone.includes(qNoTone)) {
@@ -2400,89 +2854,75 @@
 
         matchedCount++;
         const itemBtn = document.createElement('div');
-        itemBtn.className = 'px-3 py-2.5 hover:bg-blue-50 cursor-pointer flex items-center justify-between text-xs text-slate-800 transition active:bg-blue-100';
-        itemBtn.innerHTML = '<div class="flex items-center gap-2"><span class="text-sm">🚌</span><span class="font-bold text-blue-950">' + escapeHtml(cName) + '</span></div><span class="text-[11px] font-semibold text-slate-500 bg-slate-100 px-2 py-0.5 rounded-full">' + c.count + ' học sinh</span>';
+        itemBtn.className = 'px-3.5 py-2.5 hover:bg-blue-50 cursor-pointer flex items-center justify-between text-xs text-slate-800 transition active:bg-blue-100 border-b border-slate-50 last:border-0';
+        itemBtn.innerHTML = '<div class="flex items-center gap-2"><span class="text-sm">🚌</span><span class="font-bold text-blue-950">' + escapeHtml(cName) + '</span></div><span class="text-[11px] font-semibold text-slate-500 bg-slate-100 px-2 py-0.5 rounded-full">' + (c.count > 0 ? (c.count + ' học sinh') : 'Lớp/Xe') + '</span>';
         itemBtn.onclick = () => selectVehicleFromCombobox(cName);
         list.appendChild(itemBtn);
       });
 
-      if (items.length > 0 && matchedCount === 0) {
+      if (items.length > 0 && matchedCount === 0 && rawText !== '') {
         const noMatch = document.createElement('div');
         noMatch.className = 'px-3 py-3 text-center text-xs text-slate-400 italic';
-        noMatch.textContent = 'Không tìm thấy xe / lớp khớp với "' + filterText + '"';
+        noMatch.textContent = 'Không tìm thấy xe / lớp khớp với "' + filterText + '" trong danh sách của đoàn.';
         list.appendChild(noMatch);
       } else if (items.length === 0) {
         const emptyMsg = document.createElement('div');
-        emptyMsg.className = 'px-3 py-3 text-center text-xs text-amber-700 bg-amber-50/50';
-        emptyMsg.innerHTML = '⚠️ Chưa có danh sách xe từ Excel. Bạn có thể chọn nhập xe khác bên dưới.';
+        emptyMsg.className = 'p-3.5 text-xs bg-amber-50 text-amber-900 text-center rounded-xl';
+        emptyMsg.innerHTML = '<div class="font-bold flex items-center justify-center gap-1.5 text-amber-800"><span>⚠️</span> <span>Tour này chưa có danh sách xe từ Quản trị</span></div><div class="text-[11px] text-slate-600 mt-1">Vui lòng liên hệ Điều hành tour nạp file Excel danh sách học sinh ở tab <b>Quản trị</b>.</div><button type="button" onclick="window.reloadTourClasses()" class="mt-2.5 inline-flex items-center gap-1 px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-bold shadow-xs cursor-pointer">🔄 Tải lại danh sách xe</button>';
         list.appendChild(emptyMsg);
       }
-
-      // Nút nhập xe khác
-      const customBtn = document.createElement('div');
-      customBtn.className = 'px-3 py-2.5 bg-blue-50/60 hover:bg-blue-100/80 cursor-pointer flex items-center gap-2 text-xs font-bold text-blue-700 border-t border-blue-100 transition';
-      customBtn.innerHTML = '<span>➕</span> <span>Nhập xe / lớp khác...</span>';
-      customBtn.onclick = () => {
-        closeVehicleDropdown();
-        const customBox = document.getElementById('customVehicleBox');
-        if (customBox) customBox.classList.remove('hidden');
-        const customInput = document.getElementById('hdvCustomVehicleInput');
-        if (customInput) customInput.focus();
-      };
-      list.appendChild(customBtn);
     }
 
     function selectVehicleFromCombobox(vehicleName) {
+      if (!vehicleName) return;
+      const items = (currentLoadedProgramClasses && currentLoadedProgramClasses.length > 0)
+        ? currentLoadedProgramClasses
+        : [];
+      const match = items.find(c => c.className === vehicleName || normalizeVehicleKey(c.className) === normalizeVehicleKey(vehicleName));
+      if (!match) {
+        return showToast('Xe không hợp lệ! Vui lòng chọn xe từ danh sách do Quản trị tạo.', 'error');
+      }
+      const actualName = match.className;
+
       const input = document.getElementById('hdvVehicleComboboxInput');
-      if (input) input.value = vehicleName;
-      const clearBtn = document.getElementById('clearVehicleInputBtn');
-      if (clearBtn) clearBtn.classList.remove('hidden');
+      if (input) input.value = actualName;
+      const clearBtn = document.getElementById('clearVehicleInputBtn') || document.getElementById('hdvVehicleClearBtn');
+      if (clearBtn) clearBtn.classList.add('hidden');
 
       const select = document.getElementById('hdvVehicleSelect');
       if (select) {
-        let opt = Array.from(select.options).find(o => o.value === vehicleName);
+        let opt = Array.from(select.options).find(o => o.value === actualName);
         if (!opt) {
           opt = document.createElement('option');
-          opt.value = vehicleName;
-          opt.textContent = vehicleName;
+          opt.value = actualName;
+          opt.textContent = actualName;
           select.appendChild(opt);
         }
-        select.value = vehicleName;
+        select.value = actualName;
       }
+
+      const vehicleInput = document.getElementById('hdvVehicleInput');
+      if (vehicleInput) vehicleInput.value = actualName;
 
       closeVehicleDropdown();
       onVehicleSelectChange();
     }
 
     function clearSelectedVehicle() {
-      const progId = document.getElementById('hdvProgramSelect')?.value;
-      const map = getLockedMap();
-      if (map[progId]) {
-        return showToast('Xe đang được ghi nhớ! Bấm nút "Đổi xe" để thay đổi.', 'info');
-      }
-      const input = document.getElementById('hdvVehicleComboboxInput');
-      if (input) {
-        input.value = '';
-        input.focus();
-      }
-      const clearBtn = document.getElementById('clearVehicleInputBtn');
-      if (clearBtn) clearBtn.classList.add('hidden');
-
-      const select = document.getElementById('hdvVehicleSelect');
-      if (select) select.value = '';
-      const vInput = document.getElementById('hdvVehicleInput');
-      if (vInput) vInput.value = '';
-
-      resetVehicleFormFields();
-      resetHdvAttendanceView();
-      openVehicleDropdown();
+      handleHdvChangeVehicle();
     }
 
-    // Đóng dropdown khi click ra ngoài
+    // Đóng dropdown khi click ra ngoài & báo nhắc nếu click vào ô chọn xe đang khóa
     document.addEventListener('click', (e) => {
+      if (e.target.closest && e.target.closest('#btnChangeVehicleHdv')) return;
       const wrapper = document.getElementById('hdvVehicleComboboxWrapper');
       if (wrapper && !wrapper.contains(e.target)) {
         closeVehicleDropdown();
+      } else if (wrapper && wrapper.contains(e.target)) {
+        const inp = document.getElementById('hdvVehicleComboboxInput');
+        if (inp && inp.disabled && !e.target.closest('#btnToggleVehicleDropdown')) {
+          showToast("Xe đã được khóa sau khi chọn. Bấm nút 'Đổi xe' bên cạnh để chọn xe khác.", 'info');
+        }
       }
     });
 
@@ -2944,51 +3384,139 @@
     async function loadTourVehiclesForSelect(progId) {
       const vehicleSelect = document.getElementById('hdvVehicleSelect');
       const comboboxInput = document.getElementById('hdvVehicleComboboxInput');
-      if (!vehicleSelect) return;
 
-      vehicleSelect.innerHTML = '<option value="">-- Đang nạp danh sách xe/lớp... --</option>';
+      if (vehicleSelect) {
+        vehicleSelect.innerHTML = '<option value="">-- Đang nạp danh sách xe/lớp... --</option>';
+      }
       if (comboboxInput && !comboboxInput.value) {
         comboboxInput.placeholder = '⏳ Đang nạp danh sách xe / lớp...';
       }
 
+      // 1. Nạp tức thì từ cache localStorage nếu có để hiển thị ngay không chờ mạng
+      const classMap = {};
       try {
-        const res = await callApi({ action: 'getProgramClasses', programId: progId });
-        currentLoadedProgramClasses = (res && res.success && res.classes) ? res.classes : [];
+        const cachedAdmin = localStorage.getItem('TOUR_ADMIN_CLASSES_' + progId);
+        if (cachedAdmin) {
+          const parsed = JSON.parse(cachedAdmin);
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            parsed.forEach(c => {
+              const cName = String(c.className || '').trim();
+              if (cName) {
+                const k = normalizeVehicleKey(cName);
+                const cnt = Number(c.count || 0);
+                classMap[k] = { className: cName, count: cnt };
+              }
+            });
+            currentLoadedProgramClasses = Object.values(classMap);
+            currentLoadedProgramClasses.sort((a, b) =>
+              String(a.className).localeCompare(String(b.className), 'vi', { numeric: true })
+            );
+            renderVehicleDropdownOptions(comboboxInput ? comboboxInput.value : '');
+          }
+        }
+      } catch (eCache) {}
 
-        vehicleSelect.innerHTML = '<option value="">-- Chọn xe / lớp phụ trách --</option>';
+      try {
+        // Đồng thời lấy từ getProgramClasses, getSummaryData, và getTourDetails (nếu có PIN)
+        const promises = [
+          callApi({ action: 'getProgramClasses', programId: progId }).catch(() => null),
+          callApi({ action: 'getSummaryData', programId: progId }).catch(() => null)
+        ];
+        if (REQUIRED_PIN) {
+          promises.push(callApi({ action: 'getTourDetails', pin: REQUIRED_PIN, programId: progId }).catch(() => null));
+        }
+
+        const results = await Promise.all(promises);
+        const resClasses = results[0];
+        const resSummary = results[1];
+        const resDetails = results[2] || null;
+
+        // 2. Nạp từ getProgramClasses
+        if (resClasses && resClasses.success && Array.isArray(resClasses.classes)) {
+          resClasses.classes.forEach(c => {
+            const cName = String(c.className || '').trim();
+            if (cName) {
+              const k = normalizeVehicleKey(cName);
+              classMap[k] = { className: cName, count: Number(c.count || 0) };
+            }
+          });
+        }
+
+        // 3. Bổ sung từ getSummaryData (lấy các xe trên Bảng Tổng Hợp)
+        if (resSummary && resSummary.success && Array.isArray(resSummary.vehicles)) {
+          resSummary.vehicles.forEach(v => {
+            const vName = String(v.vehicleName || '').trim();
+            if (vName) {
+              const k = normalizeVehicleKey(vName);
+              const cnt = Number(v.excelStudentCount || v.totalStudents || 0);
+              if (!classMap[k]) {
+                classMap[k] = { className: vName, count: cnt };
+              } else if (cnt > 0 && classMap[k].count === 0) {
+                classMap[k].count = cnt;
+              }
+            }
+          });
+        }
+
+        // 4. Bổ sung từ getTourDetails (danh sách chuẩn từ Quản trị)
+        if (resDetails && resDetails.success && Array.isArray(resDetails.classes)) {
+          resDetails.classes.forEach(c => {
+            const cName = String(c.className || '').trim();
+            if (cName) {
+              const k = normalizeVehicleKey(cName);
+              const cnt = Number(c.count || 0);
+              if (!classMap[k]) {
+                classMap[k] = { className: cName, count: cnt };
+              } else if (cnt > 0 && classMap[k].count === 0) {
+                classMap[k].count = cnt;
+              }
+            }
+          });
+        }
+
+        currentLoadedProgramClasses = Object.values(classMap);
+        currentLoadedProgramClasses.sort((a, b) =>
+          String(a.className).localeCompare(String(b.className), 'vi', { numeric: true })
+        );
 
         if (currentLoadedProgramClasses.length > 0) {
-          currentLoadedProgramClasses.forEach(c => {
-            const opt = document.createElement('option');
-            opt.value = c.className;
-            opt.textContent = c.className + ' (' + c.count + ' học sinh)';
-            vehicleSelect.appendChild(opt);
-          });
-        } else {
-          const emptyOpt = document.createElement('option');
-          emptyOpt.value = '';
-          emptyOpt.disabled = true;
-          emptyOpt.textContent = '⚠️ Điều hành chưa nạp danh sách Excel';
-          vehicleSelect.appendChild(emptyOpt);
+          try {
+            localStorage.setItem('TOUR_ADMIN_CLASSES_' + progId, JSON.stringify(currentLoadedProgramClasses));
+          } catch (eSave) {}
         }
 
-        const customOpt = document.createElement('option');
-        customOpt.value = '__custom__';
-        customOpt.textContent = '➕ Nhập xe / lớp khác...';
-        vehicleSelect.appendChild(customOpt);
+        if (vehicleSelect) {
+          vehicleSelect.innerHTML = '<option value="">-- Chọn xe / lớp phụ trách --</option>';
+          if (currentLoadedProgramClasses.length > 0) {
+            currentLoadedProgramClasses.forEach(c => {
+              const opt = document.createElement('option');
+              opt.value = c.className;
+              opt.textContent = c.className + (c.count > 0 ? (' (' + c.count + ' học sinh)') : '');
+              vehicleSelect.appendChild(opt);
+            });
+          } else {
+            const emptyOpt = document.createElement('option');
+            emptyOpt.value = '';
+            emptyOpt.disabled = true;
+            emptyOpt.textContent = '⚠️ Tour chưa có danh sách xe từ Quản trị';
+            vehicleSelect.appendChild(emptyOpt);
+          }
+        }
 
         if (comboboxInput) {
-          comboboxInput.placeholder = '🔍 Gõ số xe hoặc bấm để chọn xe / lớp...';
+          comboboxInput.placeholder = '🔍 Chọn xe / lớp trong danh sách...';
         }
-        renderVehicleDropdownOptions('');
+        renderVehicleDropdownOptions(comboboxInput ? comboboxInput.value : '');
         applyLockUiState(progId);
       } catch (err) {
         console.warn('Lỗi tải danh sách lớp:', err);
-        vehicleSelect.innerHTML = '<option value="">-- Chọn xe / lớp phụ trách --</option><option value="__custom__">➕ Nhập xe / lớp khác...</option>';
-        if (comboboxInput) {
-          comboboxInput.placeholder = '🔍 Gõ số xe hoặc bấm để chọn xe / lớp...';
+        if (vehicleSelect) {
+          vehicleSelect.innerHTML = '<option value="">-- Chọn xe / lớp phụ trách --</option>';
         }
-        renderVehicleDropdownOptions('');
+        if (comboboxInput) {
+          comboboxInput.placeholder = '🔍 Chọn xe / lớp trong danh sách...';
+        }
+        renderVehicleDropdownOptions(comboboxInput ? comboboxInput.value : '');
         applyLockUiState(progId);
       }
     }
@@ -2999,22 +3527,16 @@
       showToast('Đang tải lại danh sách xe...', 'info');
       await loadTourVehiclesForSelect(progId);
       showToast('Đã cập nhật danh sách xe!', 'success');
+      openVehicleDropdown(true);
     }
 
     async function onVehicleSelectChange() {
       const vehicleSelect = document.getElementById('hdvVehicleSelect');
       const progId = document.getElementById('hdvProgramSelect')?.value;
-      const customBox = document.getElementById('customVehicleBox');
-      const val = vehicleSelect ? vehicleSelect.value : '';
-
-      if (val === '__custom__') {
-        if (customBox) customBox.classList.remove('hidden');
-        const customInput = document.getElementById('hdvCustomVehicleInput');
-        if (customInput) customInput.focus();
-        return;
-      }
-
-      if (customBox) customBox.classList.add('hidden');
+      const val = (vehicleSelect && vehicleSelect.value)
+               || document.getElementById('hdvVehicleInput')?.value
+               || document.getElementById('hdvVehicleComboboxInput')?.value
+               || '';
 
       if (!val) {
         resetVehicleFormFields();
@@ -3025,6 +3547,9 @@
       const formatted = formatVehicleOrClassName(val);
       const vehicleInput = document.getElementById('hdvVehicleInput');
       if (vehicleInput) vehicleInput.value = formatted;
+      const comboboxInput = document.getElementById('hdvVehicleComboboxInput');
+      if (comboboxInput && comboboxInput.value !== formatted) comboboxInput.value = formatted;
+      if (vehicleSelect && vehicleSelect.value !== formatted) vehicleSelect.value = formatted;
 
       setLockedVehicleForTour(progId, formatted);
       // Gọi tuần tự để tránh race condition xóa đè Mục 4
@@ -3443,6 +3968,24 @@
       // Cập nhật ngay tức thì lên giao diện với dấu tích xanh ✓
       renderHdvStudentAttendanceList();
 
+      // Tự động đồng bộ cộng 1 học sinh vào lớp tương ứng ở Mục 4 để đảm bảo khớp sĩ số
+      const classRows = document.querySelectorAll('#classListContainer .class-item-row');
+      let targetClassRow = null;
+      if (className) {
+        targetClassRow = Array.from(classRows).find(r => r.querySelector('.cls-name')?.value.trim().toUpperCase() === className);
+      }
+      if (!targetClassRow && classRows.length === 1) {
+        targetClassRow = classRows[0];
+      }
+      if (targetClassRow) {
+        const stInp = targetClassRow.querySelector('.cls-students');
+        if (stInp) {
+          const curVal = parseInt(stInp.value, 10) || 0;
+          stInp.value = curVal + 1;
+          calculateRealtimeTotals();
+        }
+      }
+
       // Làm sạch ô nhập
       if (nameInput) nameInput.value = '';
 
@@ -3750,16 +4293,694 @@
       }, 300);
     }
 
-    function showAdminNoticeModal(content) {
-      alert("📢 THÔNG BÁO TỪ ĐIỀU HÀNH:\n\n" + content);
-      const progId = document.getElementById('hdvProgramSelect').value;
-      if (progId) localStorage.setItem(LS_ACK_PREFIX + progId, content.trim());
+    let currentVehiclePromptAck = null;
+
+    function showAdminNoticeModal(content, options = {}) {
+      if (!content || !String(content).trim()) return;
+      const modal = document.getElementById('adminNoticePopupModal');
+      if (modal && !modal.classList.contains('hidden') && currentVehiclePromptAck && typeof options.onAck !== 'function') {
+        return;
+      }
+      const textEl = document.getElementById('adminNoticePopupContent');
+      const timeEl = document.getElementById('adminNoticePopupTime');
+      const badgeEl = document.getElementById('adminNoticeBadgeLabel');
+      const titleEl = document.getElementById('adminNoticeTitleLabel');
+      const targetEl = document.getElementById('adminNoticeTargetLabel');
+
+      if (textEl) textEl.textContent = String(content).trim();
+      if (badgeEl) badgeEl.textContent = options.badge || 'Tin Khẩn Cấp • Tour';
+      if (titleEl) titleEl.textContent = options.title || 'THÔNG BÁO TỪ ĐIỀU HÀNH';
+      if (targetEl) targetEl.textContent = options.target || 'Toàn bộ HDV';
+
+      if (timeEl) {
+        if (options.timeStr) {
+          timeEl.textContent = options.timeStr;
+        } else {
+          const d = new Date();
+          timeEl.textContent = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')} ngày ${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}`;
+        }
+      }
+
+      currentVehiclePromptAck = typeof options.onAck === 'function' ? options.onAck : null;
+
+      if (modal) {
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+      }
+      triggerDeviceVibration();
+    }
+
+    function closeAdminNoticeModal() {
+      const modal = document.getElementById('adminNoticePopupModal');
+      if (modal) {
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+      }
+      const textEl = document.getElementById('adminNoticePopupContent');
+      const content = textEl ? textEl.textContent.trim() : '';
+      const progId = document.getElementById('hdvProgramSelect')?.value || '';
+      if (currentVehiclePromptAck) {
+        const cb = currentVehiclePromptAck;
+        currentVehiclePromptAck = null;
+        try { cb(); } catch (e) {}
+      } else {
+        if (typeof isPromptModalOpen !== 'undefined') isPromptModalOpen = false;
+        if (progId && content) {
+          localStorage.setItem(LS_ACK_PREFIX + progId, content);
+        }
+      }
     }
 
     function openCurrentNoticeModal() {
-      const progId = document.getElementById('hdvProgramSelect').value;
+      const progId = document.getElementById('hdvProgramSelect')?.value || '';
       const progObj = activeProgramsCache.find(p => p.id === progId);
-      if (progObj && progObj.notice) showAdminNoticeModal(progObj.notice);
+      if (progObj && progObj.notice) {
+        showAdminNoticeModal(progObj.notice);
+      } else {
+        showToast('Hiện chưa có thông báo mới nào từ điều hành.', 'info');
+      }
+    }
+
+    // ==============================================================
+    // TÍCH HỢP ĐỒNG BỘ DỮ LIỆU & ĐÁNH GIÁ CHẤT LƯỢNG VỚI PHẦN MỀM QUẢN LÝ XE
+    // ==============================================================
+    const QUAN_LY_XE_BACKEND_URL = 'https://script.google.com/macros/s/AKfycbwR5uo-tZXSDswftPjIdgoSN5h5jatH6VmD8khTVA5Gi49jGm6tyo0hBUxF7HJuAJrm/exec';
+    const QLX_MODEL_PRESETS = {
+      '45 chỗ': ['Hyundai Universe', 'Thaco Bluesky', 'Kim Long 99', 'Kia Granbird'],
+      '35 chỗ': ['Thaco Meadow', 'Samco Felix', 'Hyundai Global'],
+      '29 chỗ': ['Hyundai New County', 'Samco Growin', 'Thaco Garden', 'Hyundai Universe Mini'],
+      '16 chỗ': ['Ford Transit', 'Hyundai Solati', 'Iveco Daily'],
+      '54 chỗ': ['Thaco Bluesky', 'Hyundai Universe'],
+      '7 chỗ': ['Toyota Innova', 'Mitsubishi Xpander', 'Kia Carnival']
+    };
+    let qlxMasterVehicles = {};
+    let qlxMasterDrivers = {};
+    let qlxDataLoaded = false;
+    let lastLookedUpPlateKey = '';
+    let lastLookedUpPhoneKey = '';
+
+    function normalizeQlxPlate(raw) {
+      if (raw === null || raw === undefined) return '';
+      let str = String(raw).trim().toUpperCase().replace(/[\u2013\u2014\u2212]/g, '-');
+      const m = str.match(/([0-9]{2}[A-Z]{1,2})[\s\-]*(\d{3}[\.\-]\d{2}|\d{5}|\d{4})/i);
+      if (!m) return str.replace(/\s+/g, '');
+      const prefix = m[1].toUpperCase();
+      let numPart = m[2].replace(/[\-\s]/g, '.');
+      if (/^\d{5}$/.test(numPart)) {
+        numPart = numPart.substring(0, 3) + '.' + numPart.substring(3);
+      }
+      return `${prefix}-${numPart}`;
+    }
+
+    function stripPlateKey(plate) {
+      return String(plate || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+    }
+
+    function findMasterVehicleByPlate(rawPlate) {
+      if (!rawPlate || !qlxMasterVehicles) return null;
+      const norm = normalizeQlxPlate(rawPlate);
+      if (qlxMasterVehicles[norm]) return qlxMasterVehicles[norm];
+      const stripped = stripPlateKey(rawPlate);
+      if (!stripped) return null;
+      for (const k of Object.keys(qlxMasterVehicles)) {
+        if (stripPlateKey(k) === stripped) {
+          return qlxMasterVehicles[k];
+        }
+      }
+      return null;
+    }
+
+    function normalizeQlxPhone(phone) {
+      if (phone === null || phone === undefined) return '';
+      let cleaned = String(phone).replace(/[^\d+]/g, '');
+      if (cleaned.startsWith('+84')) cleaned = cleaned.substring(3);
+      else if (cleaned.startsWith('84') && cleaned.length >= 11) cleaned = cleaned.substring(2);
+      if (/^[1-9]\d{8}$/.test(cleaned)) cleaned = '0' + cleaned;
+      return cleaned;
+    }
+
+    function isValid10DigitVnPhone(phone) {
+      return /^0[1-9]\d{8}$/.test(normalizeQlxPhone(phone));
+    }
+
+    function normalizeSeatTypeValue(val) {
+      if (!val) return '';
+      const s = String(val).trim();
+      if (s === '45c' || /^45/i.test(s)) return '45 chỗ';
+      if (s === '35c' || /^35/i.test(s)) return '35 chỗ';
+      if (s === '29c' || /^29/i.test(s)) return '29 chỗ';
+      if (s === '16c' || /^16/i.test(s)) return '16 chỗ';
+      if (s === '54c' || /^54/i.test(s)) return '54 chỗ';
+      if (s === '7c' || /^7/i.test(s)) return '7 chỗ';
+      if (/kh[aá]c/i.test(s)) return 'Khác';
+      return s;
+    }
+
+    async function loadQlxInitialData() {
+      try {
+        const res = await fetch(QUAN_LY_XE_BACKEND_URL, {
+          method: 'POST',
+          redirect: 'follow',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ action: 'get_initial_data' })
+        });
+        const json = await res.json();
+        if (json && json.success) {
+          qlxMasterVehicles = json.masterVehicles || {};
+          qlxMasterDrivers = json.masterDrivers || {};
+          qlxDataLoaded = true;
+          try {
+            localStorage.setItem('QLX_MASTER_VEHICLES_CACHE', JSON.stringify(qlxMasterVehicles));
+            localStorage.setItem('QLX_MASTER_DRIVERS_CACHE', JSON.stringify(qlxMasterDrivers));
+          } catch (e) {}
+
+          const curPlate = document.getElementById('licensePlateInput')?.value;
+          if (curPlate) onLicensePlateLookup(curPlate, false);
+          const curPhone = document.getElementById('driverPhoneInput')?.value;
+          if (curPhone) onDriverPhoneLookup(curPhone, false);
+
+          if (summaryVehiclesCache && summaryVehiclesCache.length > 0 && typeof renderSummaryDashboardTable === 'function') {
+            renderSummaryDashboardTable(summaryVehiclesCache);
+          }
+        }
+      } catch (err) {
+        console.warn('Không tải được CSDL Quản lý xe:', err);
+        try {
+          const mv = localStorage.getItem('QLX_MASTER_VEHICLES_CACHE');
+          const md = localStorage.getItem('QLX_MASTER_DRIVERS_CACHE');
+          if (mv) qlxMasterVehicles = JSON.parse(mv);
+          if (md) qlxMasterDrivers = JSON.parse(md);
+        } catch (e) {}
+      }
+    }
+
+    function onSeatTypeChangeForPresets(seatType) {
+      const container = document.getElementById('vehicleModelQuickChips');
+      if (!container) return;
+      container.innerHTML = '';
+      const presets = QLX_MODEL_PRESETS[seatType] || [];
+      presets.forEach(m => {
+        const chip = document.createElement('button');
+        chip.type = 'button';
+        chip.className = 'px-2 py-0.5 rounded-full bg-white hover:bg-emerald-100 text-emerald-900 border border-emerald-300 text-[10px] font-bold transition cursor-pointer';
+        chip.textContent = m;
+        chip.onclick = () => selectVehicleModelPreset(m);
+        container.appendChild(chip);
+      });
+    }
+
+    function selectVehicleModelPreset(modelName) {
+      const el = document.getElementById('vehicleModelInput');
+      if (el) el.value = modelName;
+      updateMissingSpecIndicators();
+      saveLocalQlxEvalDraft();
+    }
+
+    function setSelectValueWithFallback(selectEl, val) {
+      if (!selectEl) return;
+      if (!val) {
+        selectEl.value = '';
+        return;
+      }
+      const hasOpt = Array.from(selectEl.options).some(o => o.value === val);
+      if (!hasOpt) {
+        const opt = document.createElement('option');
+        opt.value = val;
+        opt.textContent = val;
+        selectEl.appendChild(opt);
+      }
+      selectEl.value = val;
+    }
+
+    function onLicensePlateLookup(rawVal, shouldFormatInput = false) {
+      const plateEl = document.getElementById('licensePlateInput');
+      const badge = document.getElementById('qlxVehicleLookupBadge');
+      const prevRankHint = document.getElementById('vRankPrevHint');
+      const seatEl = document.getElementById('vehicleSeatTypeInput');
+      const colorEl = document.getElementById('vehicleColorInput');
+      const modelEl = document.getElementById('vehicleModelInput');
+      const audioEl = document.getElementById('vehicleAudioInput');
+      const yearEl = document.getElementById('vehicleYearInput');
+
+      const trimmed = String(rawVal || '').trim();
+      const normPlate = trimmed ? normalizeQlxPlate(trimmed) : '';
+      if (shouldFormatInput && plateEl && normPlate) {
+        plateEl.value = normPlate;
+      }
+
+      syncQuickEvalHeader();
+
+      if (!trimmed) {
+        if (badge) badge.classList.add('hidden');
+        if (prevRankHint) prevRankHint.textContent = '';
+        lastLookedUpPlateKey = '';
+        updateMissingSpecIndicators();
+        return;
+      }
+
+      const strippedKey = stripPlateKey(normPlate);
+      const isPlateChanged = strippedKey !== lastLookedUpPlateKey;
+      const masterV = findMasterVehicleByPlate(normPlate);
+
+      if (masterV) {
+        if (badge) {
+          badge.textContent = `✓ Xe đã có trên QL Xe (${masterV.plateNumber})`;
+          badge.className = 'px-2 py-0.5 rounded-full font-bold bg-emerald-100 text-emerald-800 border border-emerald-300';
+          badge.classList.remove('hidden');
+        }
+        const mSeat = normalizeSeatTypeValue(masterV.seatType);
+        const mColor = String(masterV.color || '').trim();
+        const mModel = String(masterV.model || '').trim();
+        const mAudio = (masterV.audioQuality && String(masterV.audioQuality).trim() !== '-') ? String(masterV.audioQuality).trim() : '';
+        const mYear = masterV.year ? String(masterV.year).trim() : '';
+
+        if (isPlateChanged) {
+          setSelectValueWithFallback(seatEl, mSeat);
+          if (colorEl) colorEl.value = mColor;
+          if (modelEl) modelEl.value = mModel;
+          setSelectValueWithFallback(audioEl, mAudio);
+          if (yearEl) yearEl.value = mYear;
+          onSeatTypeChangeForPresets(mSeat);
+        } else {
+          if (seatEl && !seatEl.value && mSeat) { setSelectValueWithFallback(seatEl, mSeat); onSeatTypeChangeForPresets(mSeat); }
+          if (colorEl && !colorEl.value && mColor) colorEl.value = mColor;
+          if (modelEl && !modelEl.value && mModel) modelEl.value = mModel;
+          if (audioEl && !audioEl.value && mAudio) setSelectValueWithFallback(audioEl, mAudio);
+          if (yearEl && !yearEl.value && mYear) yearEl.value = mYear;
+        }
+
+        if (prevRankHint) {
+          const r = String(masterV.vehicleRank || '').trim().toUpperCase();
+          prevRankHint.textContent = ['A', 'B', 'C', 'D'].includes(r) ? `(CSDL hiện tại: Hạng ${r})` : '(Chưa xếp hạng)';
+        }
+      } else {
+        if (badge) {
+          badge.textContent = strippedKey.length >= 6 ? '🆕 Xe mới chưa có dữ liệu — Bắt buộc điền đủ' : 'Gõ đủ biển số xe...';
+          badge.className = 'px-2 py-0.5 rounded-full font-bold bg-amber-100 text-amber-800 border border-amber-300';
+          badge.classList.remove('hidden');
+        }
+        if (isPlateChanged) {
+          if (seatEl) seatEl.value = '';
+          if (colorEl) colorEl.value = '';
+          if (modelEl) modelEl.value = '';
+          if (audioEl) audioEl.value = '';
+          if (yearEl) yearEl.value = '';
+          onSeatTypeChangeForPresets('');
+        }
+        if (prevRankHint) prevRankHint.textContent = '';
+      }
+
+      lastLookedUpPlateKey = strippedKey;
+      updateMissingSpecIndicators();
+      saveLocalQlxEvalDraft();
+    }
+
+    function onDriverPhoneLookup(rawVal, shouldFormatInput = false) {
+      const phoneEl = document.getElementById('driverPhoneInput');
+      const nameEl = document.getElementById('driverNameInput');
+      const badge = document.getElementById('qlxDriverLookupBadge');
+      const prevRankHint = document.getElementById('dRankPrevHint');
+
+      const trimmed = String(rawVal || '').trim();
+      const normPhone = normalizeQlxPhone(trimmed);
+      if (shouldFormatInput && phoneEl && isValid10DigitVnPhone(normPhone)) {
+        phoneEl.value = normPhone;
+      }
+
+      if (!trimmed) {
+        if (badge) badge.classList.add('hidden');
+        if (prevRankHint) prevRankHint.textContent = '';
+        lastLookedUpPhoneKey = '';
+        syncQuickEvalHeader();
+        return;
+      }
+
+      const valid10 = isValid10DigitVnPhone(normPhone);
+      const isPhoneChanged = normPhone !== lastLookedUpPhoneKey;
+
+      if (!valid10) {
+        if (badge) {
+          badge.textContent = '⚠️ SĐT tài xế phải đủ 10 số, bắt đầu bằng 0';
+          badge.className = 'px-2 py-0.5 rounded-full font-bold bg-rose-100 text-rose-800 border border-rose-300';
+          badge.classList.remove('hidden');
+        }
+        if (prevRankHint) prevRankHint.textContent = '';
+        syncQuickEvalHeader();
+        return;
+      }
+
+      const masterD = qlxMasterDrivers ? qlxMasterDrivers[normPhone] : null;
+      if (masterD) {
+        const dName = String(masterD.name || '').trim();
+        if (badge) {
+          badge.textContent = `✓ Tài xế: ${dName || 'Đã lưu'} (${normPhone})`;
+          badge.className = 'px-2 py-0.5 rounded-full font-bold bg-emerald-100 text-emerald-800 border border-emerald-300';
+          badge.classList.remove('hidden');
+        }
+        if (nameEl && dName && (isPhoneChanged || !nameEl.value.trim())) {
+          nameEl.value = dName;
+        }
+        if (prevRankHint) {
+          const r = String(masterD.driverRank || '').trim().toUpperCase();
+          prevRankHint.textContent = ['A', 'B', 'C', 'D'].includes(r) ? `(CSDL hiện tại: Hạng ${r})` : '(Chưa xếp hạng)';
+        }
+      } else {
+        if (badge) {
+          badge.textContent = `🆕 Tài xế mới (${normPhone}) — Nhập tên & đánh giá`;
+          badge.className = 'px-2 py-0.5 rounded-full font-bold bg-amber-100 text-amber-800 border border-amber-300';
+          badge.classList.remove('hidden');
+        }
+        if (prevRankHint) prevRankHint.textContent = '';
+      }
+
+      lastLookedUpPhoneKey = normPhone;
+      syncQuickEvalHeader();
+      saveLocalQlxEvalDraft();
+    }
+
+    function updateMissingSpecIndicators() {
+      const fields = [
+        { id: 'vehicleSeatTypeInput', label: 'Loại xe', wrapId: 'wrapVehicleSeatType' },
+        { id: 'vehicleColorInput', label: 'Màu xe', wrapId: 'wrapVehicleColor' },
+        { id: 'vehicleModelInput', label: 'Dòng xe', wrapId: 'wrapVehicleModel' },
+        { id: 'vehicleAudioInput', label: 'Âm thanh' }
+      ];
+      const missing = [];
+      fields.forEach(f => {
+        const el = document.getElementById(f.id);
+        if (!el) return;
+        const val = String(el.value || '').trim();
+        const isEmpty = !val || val === '-';
+        if (isEmpty) {
+          missing.push(f.label);
+          el.classList.add('border-amber-400', 'bg-amber-50/40');
+          el.classList.remove('border-slate-300', 'border-emerald-400');
+          if (f.wrapId) document.getElementById(f.wrapId)?.classList.remove('hidden');
+        } else {
+          el.classList.remove('border-amber-400', 'bg-amber-50/40');
+          el.classList.add('border-emerald-400');
+          if (f.wrapId && document.activeElement !== el) {
+            document.getElementById(f.wrapId)?.classList.add('hidden');
+          }
+        }
+      });
+
+      const yearEl = document.getElementById('vehicleYearInput');
+      const wrapYear = document.getElementById('wrapVehicleYear');
+      if (yearEl && wrapYear) {
+        const yearVal = String(yearEl.value || '').trim();
+        if (yearVal && yearVal !== '-' && document.activeElement !== yearEl) {
+          wrapYear.classList.add('hidden');
+        } else {
+          wrapYear.classList.remove('hidden');
+        }
+      }
+
+      const counterEl = document.getElementById('qlxMissingSpecsCounter');
+      if (counterEl) {
+        if (missing.length === 0) {
+          counterEl.textContent = '✓ Đủ 4/4 mục bắt buộc';
+          counterEl.className = 'text-[10px] font-bold text-emerald-700';
+        } else {
+          counterEl.textContent = `⚠️ Còn trống ${missing.length}/4 mục bắt buộc`;
+          counterEl.className = 'text-[10px] font-bold text-amber-700';
+        }
+      }
+
+      const sec5Banner = document.getElementById('sec5MissingSpecsBanner');
+      const sec5List = document.getElementById('sec5MissingSpecsList');
+      if (sec5Banner && sec5List) {
+        if (missing.length > 0) {
+          sec5List.textContent = missing.join(', ');
+          sec5Banner.classList.remove('hidden');
+        } else {
+          sec5Banner.classList.add('hidden');
+        }
+      }
+      saveLocalQlxEvalDraft();
+    }
+
+    function scrollToMissingVehicleSpec() {
+      const ids = ['vehicleSeatTypeInput', 'vehicleColorInput', 'vehicleModelInput', 'vehicleAudioInput', 'vehicleYearInput'];
+      for (const id of ids) {
+        const el = document.getElementById(id);
+        if (el && !String(el.value || '').trim()) {
+          el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          setTimeout(() => el.focus(), 300);
+          return;
+        }
+      }
+      const card = document.getElementById('qlxVehicleEvalCard');
+      if (card) card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+
+    function syncQuickEvalHeader() {
+      const plateVal = normalizeQlxPlate(document.getElementById('licensePlateInput')?.value || '');
+      const driverName = String(document.getElementById('driverNameInput')?.value || '').trim();
+      const driverPhone = normalizeQlxPhone(document.getElementById('driverPhoneInput')?.value || '');
+
+      const pEl = document.getElementById('sec5PlateSummary');
+      if (pEl) pEl.textContent = plateVal || 'Chưa nhập';
+
+      const dEl = document.getElementById('sec5DriverSummary');
+      if (dEl) {
+        if (driverName && driverPhone) {
+          dEl.textContent = `${driverName} (${driverPhone})`;
+        } else if (driverName) {
+          dEl.textContent = driverName;
+        } else if (driverPhone) {
+          dEl.textContent = driverPhone;
+        } else {
+          dEl.textContent = 'Chưa nhập';
+        }
+      }
+    }
+
+    function selectQlxRank(type, rank) {
+      const hiddenId = type === 'vehicle' ? 'vehicleRankValue' : 'driverRankValue';
+      const hiddenEl = document.getElementById(hiddenId);
+      const current = hiddenEl ? hiddenEl.value : '';
+      const nextVal = (current === rank) ? '' : rank;
+      if (hiddenEl) hiddenEl.value = nextVal;
+
+      const groupIds = type === 'vehicle' ? ['vRankGroupKh2', 'vRankGroupSec5'] : ['dRankGroupKh2', 'dRankGroupSec5'];
+      groupIds.forEach(gid => {
+        const container = document.getElementById(gid);
+        if (!container) return;
+        container.querySelectorAll('.qlx-rank-btn').forEach(btn => {
+          btn.classList.toggle('active', nextVal !== '' && btn.dataset.rank === nextVal);
+        });
+      });
+      saveLocalQlxEvalDraft();
+    }
+
+    function syncQlxNotes(source, val) {
+      if (source !== 'kh2') {
+        const kh2El = document.getElementById('qlxEvalNotesInput');
+        if (kh2El) kh2El.value = val;
+      }
+      if (source !== 'sec5') {
+        const sec5El = document.getElementById('qlxEvalNotesSec5');
+        if (sec5El) sec5El.value = val;
+      }
+      saveLocalQlxEvalDraft();
+    }
+
+    function saveLocalQlxEvalDraft() {
+      const progId = document.getElementById('hdvProgramSelect')?.value || '';
+      const vehName = document.getElementById('hdvVehicleInput')?.value || '';
+      if (!progId || !vehName) return;
+      const vKey = progId + '__' + normalizeVehicleKey(vehName);
+      try {
+        const draft = {
+          licensePlate: document.getElementById('licensePlateInput')?.value || '',
+          driverPhone: document.getElementById('driverPhoneInput')?.value || '',
+          driverName: document.getElementById('driverNameInput')?.value || '',
+          seatType: document.getElementById('vehicleSeatTypeInput')?.value || '',
+          color: document.getElementById('vehicleColorInput')?.value || '',
+          model: document.getElementById('vehicleModelInput')?.value || '',
+          audioQuality: document.getElementById('vehicleAudioInput')?.value || '',
+          year: document.getElementById('vehicleYearInput')?.value || '',
+          vehicleRank: document.getElementById('vehicleRankValue')?.value || '',
+          driverRank: document.getElementById('driverRankValue')?.value || '',
+          notes: document.getElementById('qlxEvalNotesInput')?.value || ''
+        };
+        localStorage.setItem('QLX_LOCAL_EVAL_' + vKey, JSON.stringify(draft));
+      } catch (e) {}
+    }
+
+    function restoreLocalQlxEvalDraft(progId, vehicleName) {
+      if (!progId || !vehicleName) return;
+      const vKey = progId + '__' + normalizeVehicleKey(vehicleName);
+      try {
+        const raw = localStorage.getItem('QLX_LOCAL_EVAL_' + vKey);
+        if (!raw) return;
+        const draft = JSON.parse(raw);
+        const setIfEmptyOrDraft = (id, val) => {
+          const el = document.getElementById(id);
+          if (el && !el.value && val) el.value = val;
+        };
+        setIfEmptyOrDraft('licensePlateInput', draft.licensePlate);
+        setIfEmptyOrDraft('driverPhoneInput', draft.driverPhone);
+        const curPlate = document.getElementById('licensePlateInput')?.value || '';
+        const curPhone = document.getElementById('driverPhoneInput')?.value || '';
+        if (curPlate) onLicensePlateLookup(curPlate, false);
+        if (curPhone) onDriverPhoneLookup(curPhone, false);
+
+        setIfEmptyOrDraft('driverNameInput', draft.driverName);
+        if (draft.seatType && !document.getElementById('vehicleSeatTypeInput')?.value) {
+          setSelectValueWithFallback(document.getElementById('vehicleSeatTypeInput'), draft.seatType);
+        }
+        if (draft.color) setIfEmptyOrDraft('vehicleColorInput', draft.color);
+        if (draft.model) setIfEmptyOrDraft('vehicleModelInput', draft.model);
+        if (draft.audioQuality && !document.getElementById('vehicleAudioInput')?.value) {
+          setSelectValueWithFallback(document.getElementById('vehicleAudioInput'), draft.audioQuality);
+        }
+        if (draft.year) setIfEmptyOrDraft('vehicleYearInput', draft.year);
+        if (draft.vehicleRank) selectQlxRank('vehicle', draft.vehicleRank);
+        if (draft.driverRank) selectQlxRank('driver', draft.driverRank);
+        if (draft.notes) syncQlxNotes('init', draft.notes);
+        onSeatTypeChangeForPresets(document.getElementById('vehicleSeatTypeInput')?.value || '');
+        updateMissingSpecIndicators();
+        syncQuickEvalHeader();
+      } catch (e) {}
+    }
+
+    function validateQlxFields(requireRanks = false) {
+      const rawPlate = document.getElementById('licensePlateInput')?.value.trim() || '';
+      const plate = normalizeQlxPlate(rawPlate);
+      const rawPhone = document.getElementById('driverPhoneInput')?.value.trim() || '';
+      const phone = normalizeQlxPhone(rawPhone);
+      const driverName = document.getElementById('driverNameInput')?.value.trim() || '';
+
+      const seatType = document.getElementById('vehicleSeatTypeInput')?.value.trim() || '';
+      const color = document.getElementById('vehicleColorInput')?.value.trim() || '';
+      const model = document.getElementById('vehicleModelInput')?.value.trim() || '';
+      const audioQuality = document.getElementById('vehicleAudioInput')?.value.trim() || '';
+      const year = document.getElementById('vehicleYearInput')?.value.trim() || '';
+
+      const vehicleRank = document.getElementById('vehicleRankValue')?.value.trim() || '';
+      const driverRank = document.getElementById('driverRankValue')?.value.trim() || '';
+      const notes = (document.getElementById('qlxEvalNotesSec5')?.value || document.getElementById('qlxEvalNotesInput')?.value || '').trim();
+
+      if (!plate) return { valid: false, message: 'Vui lòng nhập Biển số xe!', focusId: 'licensePlateInput' };
+      if (!isValid10DigitVnPhone(phone)) {
+        return {
+          valid: false,
+          message: 'SĐT Lái xe bắt buộc phải đúng 10 chữ số và bắt đầu bằng số 0 (VD: 0916921299)!',
+          focusId: 'driverPhoneInput'
+        };
+      }
+      if (!driverName) return { valid: false, message: 'Vui lòng nhập Tên Lái xe!', focusId: 'driverNameInput' };
+
+      if (!seatType) return { valid: false, message: 'Xe chưa có thông tin Loại xe! Vui lòng chọn Loại xe (bắt buộc).', focusId: 'vehicleSeatTypeInput' };
+      if (!color) return { valid: false, message: 'Xe chưa có thông tin Màu xe! Vui lòng nhập Màu xe (bắt buộc).', focusId: 'vehicleColorInput' };
+      if (!model) return { valid: false, message: 'Xe chưa có thông tin Dòng xe! Vui lòng nhập/chọn Dòng xe (bắt buộc).', focusId: 'vehicleModelInput' };
+      if (!audioQuality || audioQuality === '-') return { valid: false, message: 'Xe chưa có thông tin Âm thanh (Mic/Loa)! Vui lòng chọn chất lượng Âm thanh (bắt buộc).', focusId: 'vehicleAudioInput' };
+
+      if (year) {
+        const yearNum = parseInt(year, 10);
+        if (isNaN(yearNum) || yearNum < 1995 || yearNum > 2035) {
+          return { valid: false, message: 'Năm sản xuất chưa hợp lệ (VD: 2022)!', focusId: 'vehicleYearInput' };
+        }
+      }
+
+      if (requireRanks) {
+        if (!['A', 'B', 'C', 'D'].includes(vehicleRank)) {
+          return { valid: false, message: 'Vui lòng đánh giá Xếp hạng chất lượng Xe (A, B, C hoặc D) trước khi kết thúc tour!', focusId: 'vRankGroupSec5' };
+        }
+        if (!['A', 'B', 'C', 'D'].includes(driverRank)) {
+          return { valid: false, message: 'Vui lòng đánh giá Xếp hạng chất lượng Lái xe (A, B, C hoặc D) trước khi kết thúc tour!', focusId: 'dRankGroupSec5' };
+        }
+      }
+
+      return {
+        valid: true,
+        data: {
+          licensePlate: plate,
+          driverPhone: phone,
+          driverName: driverName,
+          seatType: seatType,
+          color: color,
+          model: model,
+          audioQuality: audioQuality,
+          year: String(yearNum),
+          vehicleRank: ['A', 'B', 'C', 'D'].includes(vehicleRank) ? vehicleRank : '',
+          driverRank: ['A', 'B', 'C', 'D'].includes(driverRank) ? driverRank : '',
+          notes: notes
+        }
+      };
+    }
+
+    async function syncEvaluationToQuanLyXe(evalInfo, programName = '') {
+      if (!evalInfo || !evalInfo.licensePlate || !evalInfo.driverPhone) return;
+      const existingV = findMasterVehicleByPlate(evalInfo.licensePlate);
+      const canonicalPlate = existingV ? existingV.plateNumber : normalizeQlxPlate(evalInfo.licensePlate);
+
+      const vPayload = {
+        action: 'update_vehicle_info',
+        vehicle: {
+          plateNumber: canonicalPlate,
+          seatType: evalInfo.seatType,
+          model: evalInfo.model,
+          color: evalInfo.color,
+          audioQuality: evalInfo.audioQuality,
+          vehicleRank: evalInfo.vehicleRank || 'NONE',
+          year: evalInfo.year,
+          notes: evalInfo.notes || ''
+        }
+      };
+
+      const dPayload = {
+        action: 'update_driver_info',
+        driver: {
+          phone: normalizeQlxPhone(evalInfo.driverPhone),
+          name: evalInfo.driverName,
+          driverRank: evalInfo.driverRank || '',
+          notes: evalInfo.notes || '',
+          programName: programName || ''
+        }
+      };
+
+      try {
+        const postJson = (body) => fetch(QUAN_LY_XE_BACKEND_URL, {
+          method: 'POST',
+          redirect: 'follow',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify(body)
+        }).then(r => r.json());
+
+        await Promise.allSettled([postJson(vPayload), postJson(dPayload)]);
+
+        // Cập nhật tức thì bộ nhớ đệm local của Quản lý Xe
+        qlxMasterVehicles[canonicalPlate] = {
+          ...(qlxMasterVehicles[canonicalPlate] || {}),
+          plateNumber: canonicalPlate,
+          seatType: evalInfo.seatType,
+          model: evalInfo.model,
+          color: evalInfo.color,
+          audioQuality: evalInfo.audioQuality,
+          vehicleRank: evalInfo.vehicleRank || (qlxMasterVehicles[canonicalPlate]?.vehicleRank || 'NONE'),
+          year: evalInfo.year,
+          notes: evalInfo.notes || (qlxMasterVehicles[canonicalPlate]?.notes || '')
+        };
+
+        const pKey = normalizeQlxPhone(evalInfo.driverPhone);
+        qlxMasterDrivers[pKey] = {
+          ...(qlxMasterDrivers[pKey] || {}),
+          phone: pKey,
+          name: evalInfo.driverName,
+          driverRank: evalInfo.driverRank || (qlxMasterDrivers[pKey]?.driverRank || 'NONE'),
+          notes: evalInfo.notes || (qlxMasterDrivers[pKey]?.notes || '')
+        };
+
+        try {
+          localStorage.setItem('QLX_MASTER_VEHICLES_CACHE', JSON.stringify(qlxMasterVehicles));
+          localStorage.setItem('QLX_MASTER_DRIVERS_CACHE', JSON.stringify(qlxMasterDrivers));
+        } catch (e) {}
+      } catch (err) {
+        console.warn('Sync Quản lý Xe lỗi:', err);
+      }
     }
 
     function resetVehicleFormFields() {
@@ -3775,6 +4996,33 @@
       setVal('driverNameInput', '');
       setVal('driverPhoneInput', '');
 
+      // Reset các trường Quản lý Xe & Đánh giá
+      setVal('vehicleSeatTypeInput', '');
+      setVal('vehicleColorInput', '');
+      setVal('vehicleModelInput', '');
+      setVal('vehicleAudioInput', '');
+      setVal('vehicleYearInput', '');
+      setVal('vehicleRankValue', '');
+      setVal('driverRankValue', '');
+      setVal('qlxEvalNotesInput', '');
+      setVal('qlxEvalNotesSec5', '');
+      lastLookedUpPlateKey = '';
+      lastLookedUpPhoneKey = '';
+      ['vRankGroupKh2', 'vRankGroupSec5', 'dRankGroupKh2', 'dRankGroupSec5'].forEach(gid => {
+        document.getElementById(gid)?.querySelectorAll('.qlx-rank-btn').forEach(b => b.classList.remove('active'));
+      });
+      const vBadge = document.getElementById('qlxVehicleLookupBadge');
+      if (vBadge) vBadge.classList.add('hidden');
+      const dBadge = document.getElementById('qlxDriverLookupBadge');
+      if (dBadge) dBadge.classList.add('hidden');
+      const vHint = document.getElementById('vRankPrevHint');
+      if (vHint) vHint.textContent = '';
+      const dHint = document.getElementById('dRankPrevHint');
+      if (dHint) dHint.textContent = '';
+      onSeatTypeChangeForPresets('');
+      updateMissingSpecIndicators();
+      syncQuickEvalHeader();
+
       const setChecked = (id, val) => { const el = document.getElementById(id); if (el) el.checked = val; };
       setChecked('chkHieuTruong', false);
       setChecked('chkHieuPho', false);
@@ -3787,6 +5035,7 @@
       resetHdvAttendanceView();
       renderClassRows([]);
       updateHdvSection5UI('', null);
+      if (typeof unlockVehicleFormIfRunning === 'function') unlockVehicleFormIfRunning();
     }
 
     async function fetchExistingVehicleInfo(progId, vehicleName) {
@@ -3800,6 +5049,7 @@
         if (localRecent && (Date.now() - localRecent.savedAt < 60000)) {
           console.log('Giữ nguyên dữ liệu vừa lưu tại máy cho xe:', vehicleName);
           document.getElementById('lastSavedTime').textContent = localRecent.data.updatedAt ? ('Cập nhật: ' + localRecent.data.updatedAt) : '';
+          restoreLocalQlxEvalDraft(progId, vehicleName);
           return;
         }
 
@@ -3836,9 +5086,16 @@
           document.getElementById('chkHieuPho').checked = roles.includes('Hiệu phó');
           document.getElementById('chkTruongDoan').checked = roles.includes('Trưởng đoàn');
 
-          document.getElementById('licensePlateInput').value = d.licensePlate || '';
+          const formattedPlate = d.licensePlate ? normalizeQlxPlate(d.licensePlate) : '';
+          const formattedPhone = d.driverPhone ? normalizeQlxPhone(d.driverPhone) : '';
+          document.getElementById('licensePlateInput').value = formattedPlate;
+          document.getElementById('driverPhoneInput').value = formattedPhone;
           document.getElementById('driverNameInput').value = d.driverName || '';
-          document.getElementById('driverPhoneInput').value = d.driverPhone || '';
+
+          // Tự động tra cứu CSDL Quản lý xe & khôi phục bản nháp đánh giá
+          if (formattedPlate) onLicensePlateLookup(formattedPlate, false);
+          if (formattedPhone) onDriverPhoneLookup(formattedPhone, false);
+          restoreLocalQlxEvalDraft(progId, vehicleName);
 
           renderClassRows(d.classes || []);
           updateHdvSection5UI(d.feedbackUrl, d.feedbackForm);
@@ -3863,9 +5120,10 @@
 
           showToast('Đã tải lại dữ liệu xe ' + d.vehicleName, 'info');
         } else {
-          // Chưa có dữ liệu xe, kiểm tra ảnh riêng
+          // Chưa có dữ liệu xe, kiểm tra ảnh riêng & khôi phục nháp
           existingVehicleAttendanceRecord = res.attendance || null;
           renderSavedPhotosInHdvView(existingVehicleAttendanceRecord);
+          restoreLocalQlxEvalDraft(progId, vehicleName);
         }
       } catch (err) {
         console.warn('Lỗi tải dữ liệu xe:', err);
@@ -3880,7 +5138,13 @@
       const status = document.getElementById('hdvStatusSelect').value;
 
       if (!progId) return showToast('Vui lòng chọn tour đang diễn ra!', 'error');
-      if (!vehicleName) return showToast('Vui lòng nhập Số Xe / Lớp!', 'error');
+      if (!vehicleName) return showToast('Vui lòng chọn Số Xe / Lớp phụ trách!', 'error');
+      if (currentLoadedProgramClasses && currentLoadedProgramClasses.length > 0) {
+        const isLegit = currentLoadedProgramClasses.some(c => c.className === vehicleName || normalizeVehicleKey(c.className) === normalizeVehicleKey(vehicleName));
+        if (!isLegit) {
+          return showToast('Xe không hợp lệ! Vui lòng chọn đúng xe trong danh sách do Quản trị tạo.', 'error');
+        }
+      }
       if (!hdvName) return showToast('Vui lòng nhập Họ tên HDV!', 'error');
 
       const btn = document.getElementById('btnQuickStatus');
@@ -3967,7 +5231,13 @@
       const driverPhone = document.getElementById('driverPhoneInput').value.trim();
 
       if (!progId) return showToast('Vui lòng chọn Chương trình đang diễn ra!', 'error');
-      if (!vehicleName) return showToast('Vui lòng nhập Số Xe / Lớp!', 'error');
+      if (!vehicleName) return showToast('Vui lòng chọn Số Xe / Lớp phụ trách!', 'error');
+      if (currentLoadedProgramClasses && currentLoadedProgramClasses.length > 0) {
+        const isLegit = currentLoadedProgramClasses.some(c => c.className === vehicleName || normalizeVehicleKey(c.className) === normalizeVehicleKey(vehicleName));
+        if (!isLegit) {
+          return showToast('Xe không hợp lệ! Vui lòng chọn đúng xe trong danh sách do Quản trị tạo.', 'error');
+        }
+      }
       if (!hdvName) return showToast('Vui lòng nhập Họ tên HDV!', 'error');
       if (!hdvPhone) return showToast('Vui lòng nhập Số điện thoại HDV!', 'error');
 
@@ -3976,9 +5246,25 @@
       if (teacherCountRaw === '' || isNaN(teacherCountRaw) || parseInt(teacherCountRaw, 10) < 0) {
         return showToast('Vui lòng nhập Tổng Giáo viên trên xe!', 'error');
       }
-      if (!licensePlate) return showToast('Vui lòng nhập Biển số xe!', 'error');
-      if (!driverName) return showToast('Vui lòng nhập Tên Lái xe!', 'error');
-      if (!driverPhone) return showToast('Vui lòng nhập SĐT Lái xe!', 'error');
+
+      // Kiểm tra Biển số xe, SĐT Lái xe (10 số đầu 0), Tên lái xe & 5 thông số xe bắt buộc
+      const qlxValidation = validateQlxFields(false);
+      if (!qlxValidation.valid) {
+        if (qlxValidation.focusId) {
+          const el = document.getElementById(qlxValidation.focusId);
+          if (el) {
+            el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            setTimeout(() => el.focus(), 250);
+          }
+        }
+        return showToast(qlxValidation.message, 'error');
+      }
+      const qlxInfo = qlxValidation.data;
+      document.getElementById('licensePlateInput').value = qlxInfo.licensePlate;
+      document.getElementById('driverPhoneInput').value = qlxInfo.driverPhone;
+      const normalizedDriverPhone = qlxInfo.driverPhone;
+      const normalizedPlate = qlxInfo.licensePlate;
+      const finalDriverName = qlxInfo.driverName;
 
       const rows = document.querySelectorAll('#classListContainer .class-item-row');
       if (rows.length === 0) return showToast('Vui lòng thêm ít nhất 1 lớp học!', 'error');
@@ -4001,6 +5287,20 @@
       if (document.getElementById('chkTruongDoan').checked) vipArr.push('Trưởng đoàn');
 
       const totals = collectClassesAndTotals();
+
+      // Kiểm tra đối chiếu số lượng học sinh Mục 3 và Mục 4 (Ngăn lưu nếu lệch nhau)
+      if (currentHdvStudents && currentHdvStudents.length > 0) {
+        const presentCount = currentHdvStudents.filter(s => s.present === true).length;
+        const totalStudents = totals.totalStudents;
+        if (presentCount !== totalStudents) {
+          alert(`⚠️ CẢNH BÁO: SỐ LƯỢNG HỌC SINH KHÔNG KHỚP!\n\n` +
+                `• Số lượng học sinh ở mục 3 (Điểm danh có mặt): ${presentCount} học sinh\n` +
+                `• Tổng số học sinh các lớp khai báo (Mục 4): ${totalStudents} học sinh\n` +
+                `• Chênh lệch: ${Math.abs(totalStudents - presentCount)} học sinh\n\n` +
+                `Số lượng học sinh tổng và danh sách không khớp, yêu cầu kiểm tra lại và không thể gửi được!`);
+          return showToast('Số lượng học sinh tổng và danh sách không khớp, yêu cầu kiểm tra lại!', 'error');
+        }
+      }
 
       const btn = document.getElementById('btnSaveAll');
       const originalText = btn.innerHTML;
@@ -4040,9 +5340,9 @@
         leaderName: leaderName,
         leaderPhone: leaderPhone,
         vipRoles: vipArr.join(', '),
-        driverName: driverName,
-        driverPhone: driverPhone,
-        licensePlate: licensePlate,
+        driverName: finalDriverName,
+        driverPhone: normalizedDriverPhone,
+        licensePlate: normalizedPlate,
         teacherCount: totals.teacherCount,
         totalStudents: totals.totalStudents,
         parentCount: totals.parentCount,
@@ -4057,7 +5357,10 @@
       };
 
       try {
-        const res = await callApi({ action: 'saveVehicleData', data: payloadData });
+        const [res] = await Promise.all([
+          callApi({ action: 'saveVehicleData', data: payloadData }),
+          syncEvaluationToQuanLyXe(qlxInfo, progObj ? progObj.name : '')
+        ]);
         if (!res.success) throw new Error(res.message);
         setLockedVehicleForTour(progId, vehicleName);
         document.getElementById('lastSavedTime').textContent = 'Cập nhật: ' + (res.updatedAt || '');
@@ -4178,6 +5481,9 @@
         checkAndApplyHdvAuth();
         loadActivePrograms();
       } else if (tabName === 'summary') {
+        if (!window.isViewerMode && !qlxDataLoaded && typeof loadQlxInitialData === 'function') {
+          loadQlxInitialData();
+        }
         loadAdminProgramsForSummary();
         initOrStartSummaryMapAutoRefresh();
         setTimeout(() => {
@@ -4422,12 +5728,24 @@
 
           const vipTag = v.vipRoles ? `<div class="text-[9px] text-rose-600 font-bold">(${escapeHtml(v.vipRoles)})</div>` : '';
 
+          const normDriverPhone = v.driverPhone ? normalizeQlxPhone(v.driverPhone) : '';
+          const masterD = (normDriverPhone && qlxMasterDrivers) ? qlxMasterDrivers[normDriverPhone] : null;
+          const masterV = v.licensePlate ? findMasterVehicleByPlate(v.licensePlate) : null;
+          const displayDriverName = v.driverName || (masterD ? masterD.name : '') || '-';
+          const displayPlate = v.licensePlate ? normalizeQlxPlate(v.licensePlate) : '-';
+          const dRank = masterD && ['A', 'B', 'C', 'D'].includes(String(masterD.driverRank || '').toUpperCase())
+            ? String(masterD.driverRank).toUpperCase() : '';
+          const dRankPill = dRank ? ` <span class="qlx-rank-pill rank-${dRank}" title="Xếp hạng Lái xe tại Quản lý Xe">Hạng ${dRank}</span>` : '';
+          const vRank = masterV && ['A', 'B', 'C', 'D'].includes(String(masterV.vehicleRank || '').toUpperCase())
+            ? String(masterV.vehicleRank).toUpperCase() : '';
+          const vRankPill = vRank ? ` <span class="qlx-rank-pill rank-${vRank}" title="Xếp hạng Xe tại Quản lý Xe">Hạng ${vRank}</span>` : '';
+
           const tr = document.createElement('tr');
           tr.className = rowBgClass;
           tr.innerHTML = `
             <td class="py-2 px-3 font-extrabold text-blue-900 sticky-col flex items-center justify-between gap-1">
               <span class="cursor-pointer hover:underline" onclick="window.fetchAndOpenAttendanceModal('${escapeHtml(v.programId)}', '${escapeHtml(v.vehicleName)}')">${escapeHtml(v.vehicleName)}</span>
-              <button type="button" onclick="window.promptRenameVehicle('${escapeHtml(v.programId)}', '${escapeHtml(v.vehicleName)}')" title="Quản trị: Sửa tên xe" class="viewer-hide text-slate-400 hover:text-blue-600 font-bold text-xs p-1">✏️</button>
+              <button type="button" onclick="event.stopPropagation(); window.openRenameVehicleModal('${encodeURIComponent(v.programId)}', '${encodeURIComponent(v.vehicleName)}')" title="Sửa tên xe / lớp" class="viewer-hide text-slate-400 hover:text-blue-600 hover:bg-blue-50 active:scale-95 rounded p-1 transition cursor-pointer">✏️</button>
             </td>
             <td class="py-2 px-3 cursor-pointer" onclick="window.focusVehicleOnMap('${escapeHtml(v.vehicleName)}')" title="Bấm để xem định vị của xe này trên bản đồ">
               <div class="flex items-center gap-1 flex-wrap">
@@ -4452,9 +5770,9 @@
             <td class="py-2 px-3 whitespace-nowrap viewer-hide">${v.hdvPhone ? `<a href="tel:${escapeHtml(v.hdvPhone)}" class="inline-flex items-center gap-1 font-bold text-blue-600 hover:text-blue-800 text-xs transition"><span>📞</span>${escapeHtml(v.hdvPhone)}</a>` : '<span class="text-slate-400">-</span>'}</td>
             <td class="py-2 px-3 font-medium whitespace-nowrap text-slate-800">${escapeHtml(v.leaderName || '-')}</td>
             <td class="py-2 px-3 whitespace-nowrap viewer-hide">${v.leaderPhone ? `<a href="tel:${escapeHtml(v.leaderPhone)}" class="inline-flex items-center gap-1 font-bold text-indigo-600 hover:text-indigo-800 text-xs transition"><span>📞</span>${escapeHtml(v.leaderPhone)}</a>` : '<span class="text-slate-400">-</span>'}</td>
-            <td class="py-2 px-3 font-medium whitespace-nowrap text-slate-800 viewer-hide">${escapeHtml(v.driverName || '-')}</td>
-            <td class="py-2 px-3 whitespace-nowrap viewer-hide">${v.driverPhone ? `<a href="tel:${escapeHtml(v.driverPhone)}" class="inline-flex items-center gap-1 font-bold text-emerald-600 hover:text-emerald-800 text-xs transition"><span>📞</span>${escapeHtml(v.driverPhone)}</a>` : '<span class="text-slate-400">-</span>'}</td>
-            <td class="py-2 px-3 font-bold uppercase text-slate-700 viewer-hide">${escapeHtml(v.licensePlate || '-')}</td>
+            <td class="py-2 px-3 font-medium whitespace-nowrap text-slate-800 viewer-hide">${escapeHtml(displayDriverName)}${dRankPill}</td>
+            <td class="py-2 px-3 whitespace-nowrap viewer-hide">${normDriverPhone ? `<a href="tel:${escapeHtml(normDriverPhone)}" class="inline-flex items-center gap-1 font-bold text-emerald-600 hover:text-emerald-800 text-xs font-mono transition"><span>📞</span>${escapeHtml(normDriverPhone)}</a>` : '<span class="text-slate-400">-</span>'}</td>
+            <td class="py-2 px-3 font-bold uppercase text-slate-700 whitespace-nowrap viewer-hide">${escapeHtml(displayPlate)}${vRankPill}</td>
             <td class="py-2 px-3 text-center text-slate-500 font-mono text-[11px] viewer-hide">
               ${isReported ? `<div>${formatTimeDisplay(v.updatedAt || v.gpsTime)}</div>` : '<span class="text-amber-700 font-sans font-bold text-[10px]">Chưa báo cáo</span>'}
             </td>
@@ -4945,29 +6263,102 @@
     }
 
     // ==============================================================
-    // SỬA TÊN XE DÀNH RIÊNG CHO QUẢN TRỊ
+    // SỬA TÊN XE Ở TAB TỔNG HỢP (MODAL HIỆN ĐẠI, KHÔNG DÙNG PROMPT BỊ CHẶN)
     // ==============================================================
-    async function promptRenameVehicle(programId, oldVehicleName) {
-      const newName = prompt(`Nhập tên xe mới cho "${oldVehicleName}":\n(VD: Xe 01, Lớp 9A1)`, oldVehicleName);
-      if (!newName || newName.trim() === '' || newName.trim() === oldVehicleName) return;
+    function openRenameVehicleModal(encProgId, encOldVehicleName) {
+      const progId = decodeURIComponent(encProgId || '');
+      const oldVehicleName = decodeURIComponent(encOldVehicleName || '');
+      if (!progId || !oldVehicleName) return;
 
-      const formattedNew = formatVehicleOrClassName(newName.trim());
+      const modal = document.getElementById('renameVehicleModal');
+      const progInput = document.getElementById('renameModalProgramId');
+      const oldInput = document.getElementById('renameModalOldVehicleName');
+      const curDisplay = document.getElementById('renameModalCurrentNameDisplay');
+      const newInput = document.getElementById('renameModalNewVehicleInput');
+      const btn = document.getElementById('btnSubmitRenameVehicle');
+
+      if (progInput) progInput.value = progId;
+      if (oldInput) oldInput.value = oldVehicleName;
+      if (curDisplay) curDisplay.textContent = oldVehicleName;
+      if (newInput) {
+        newInput.value = oldVehicleName;
+        setTimeout(() => {
+          newInput.focus();
+          newInput.select();
+        }, 100);
+      }
+      if (btn) {
+        btn.disabled = false;
+        btn.innerHTML = '<span>✓</span> Cập nhật';
+      }
+
+      if (modal) {
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+      }
+    }
+
+    function closeRenameVehicleModal() {
+      const modal = document.getElementById('renameVehicleModal');
+      if (modal) {
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+      }
+    }
+
+    async function executeRenameVehicleSubmit() {
+      const progId = document.getElementById('renameModalProgramId')?.value || '';
+      const oldVehicleName = document.getElementById('renameModalOldVehicleName')?.value || '';
+      const newNameRaw = document.getElementById('renameModalNewVehicleInput')?.value || '';
+
+      if (!newNameRaw || newNameRaw.trim() === '') {
+        showToast('Vui lòng nhập tên xe mới!', 'error');
+        return;
+      }
+
+      const formattedNew = formatVehicleOrClassName(newNameRaw.trim());
+      if (formattedNew === oldVehicleName) {
+        closeRenameVehicleModal();
+        return;
+      }
+
+      const btn = document.getElementById('btnSubmitRenameVehicle');
+      if (btn) {
+        btn.disabled = true;
+        btn.innerHTML = '⏳ Đang lưu...';
+      }
 
       try {
         const res = await callApi({
           action: 'renameVehicle',
-          pin: REQUIRED_PIN,
-          programId: programId,
+          programId: progId,
           oldVehicleName: oldVehicleName,
           newVehicleName: formattedNew
         });
 
-        if (!res.success) throw new Error(res.message);
-        showToast(res.message, 'success');
-        loadSummaryDashboard(true);
+        if (!res || !res.success) throw new Error((res && res.message) || 'Không thể đổi tên xe');
+
+        // Đồng bộ lại trong bộ nhớ local (nếu máy đang khóa xe cũ này)
+        const map = getLockedMap();
+        if (map[progId] && normalizeVehicleKey(map[progId]) === normalizeVehicleKey(oldVehicleName)) {
+          map[progId] = formattedNew;
+          saveLockedMap(map);
+        }
+
+        closeRenameVehicleModal();
+        showToast(res.message || `Đã đổi tên thành "${formattedNew}" thành công!`, 'success');
+        await loadSummaryDashboard(true);
       } catch (err) {
-        showToast(err.message, 'error');
+        showToast('Lỗi đổi tên: ' + err.message, 'error');
+        if (btn) {
+          btn.disabled = false;
+          btn.innerHTML = '<span>✓</span> Cập nhật';
+        }
       }
+    }
+
+    async function promptRenameVehicle(programId, oldVehicleName) {
+      openRenameVehicleModal(encodeURIComponent(programId), encodeURIComponent(oldVehicleName));
     }
 
     // ==============================================================
@@ -5513,6 +6904,9 @@
 
         // Render các lớp đã có
         renderTourLoadedClasses(res.classes || []);
+        if (res.classes && res.classes.length > 0) {
+          try { localStorage.setItem('TOUR_ADMIN_CLASSES_' + progId, JSON.stringify(res.classes)); } catch (e) {}
+        }
       } catch (err) {
         showToast(err.message, 'error');
       }
@@ -5551,6 +6945,7 @@
           className: className
         });
         if (!res.success) throw new Error(res.message);
+        try { localStorage.removeItem('TOUR_ADMIN_CLASSES_' + progId); } catch (e) {}
         showToast(res.message, 'success');
         onAdminTourChange();
       } catch (err) {
@@ -5570,6 +6965,7 @@
           programId: progId
         });
         if (!res.success) throw new Error(res.message);
+        try { localStorage.removeItem('TOUR_ADMIN_CLASSES_' + progId); } catch (e) {}
         showToast(res.message, 'success');
         onAdminTourChange();
       } catch (err) {
@@ -5611,6 +7007,7 @@
           destinations: destinations
         });
         if (!res.success) throw new Error(res.message);
+        try { localStorage.removeItem('TOUR_ADMIN_CLASSES_' + progId); } catch (e) {}
         showToast(res.message, 'success');
         onAdminTourChange();
         loadAdminPrograms();
@@ -5747,6 +7144,9 @@
         if (!res.success) throw new Error(res.message);
 
         showToast(res.message, 'success');
+        if (parsedClasses && parsedClasses.length > 0) {
+          try { localStorage.setItem('TOUR_ADMIN_CLASSES_' + progId, JSON.stringify(parsedClasses)); } catch (e) {}
+        }
         clearSelectedExcelFiles();
         onAdminTourChange();
       } catch (err) {
@@ -6374,6 +7774,7 @@
       try {
         const res = await callApi({ action: 'updateProgramStatus', pin: REQUIRED_PIN, programId, status: newStatus });
         if (!res.success) throw new Error(res.message);
+        try { localStorage.removeItem('TOUR_ADMIN_CLASSES_' + progId); } catch (e) {}
         showToast(res.message, 'success');
         loadAdminPrograms();
       } catch (err) {
@@ -6580,13 +7981,20 @@
             // Rung 3 hồi cảnh báo dứt khoát ngay lập tức
             triggerThreeBurstVibration();
 
-            // Hiển thị hộp thoại cảnh báo
+            // Hiển thị hộp thoại cảnh báo hiện đại
             isPromptModalOpen = true;
             setTimeout(() => {
-              alert(`🚨 NHẮC NHỞ TỪ ĐIỀU HÀNH TOUR:\n\n👉 "${p.message || 'Báo cáo đi!'}"\n\n(Xe: ${vehicleName} - Gửi lúc: ${p.timeStr || ''})\nVui lòng cập nhật sĩ số và trạng thái xe ngay!`);
-              isPromptModalOpen = false;
-              // Xóa thông báo trên server sau khi HDV đã đọc
-              callApi({ action: 'ackVehiclePrompt', programId: progId, vehicleName: vehicleName, promptId: p.id }).catch(() => {});
+              showAdminNoticeModal(p.message || 'Vui lòng cập nhật sĩ số và trạng thái xe ngay!', {
+                badge: 'Nhắc Nhở Riêng • Điều Hành',
+                title: 'NHẮC NHỞ TỪ ĐIỀU HÀNH',
+                target: 'Xe: ' + vehicleName,
+                timeStr: p.timeStr || '',
+                onAck: () => {
+                  isPromptModalOpen = false;
+                  // Xóa thông báo trên server sau khi HDV đã đọc
+                  callApi({ action: 'ackVehiclePrompt', programId: progId, vehicleName: vehicleName, promptId: p.id }).catch(() => {});
+                }
+              });
             }, 100);
           }
         }
@@ -7038,6 +8446,41 @@
 
       // 2. Thu thập quân số chi tiết
       const totals = collectClassesAndTotals();
+
+      // Kiểm tra đối chiếu số lượng học sinh Mục 3 và Mục 4 (Ngăn lưu nếu lệch nhau)
+      if (currentHdvStudents && currentHdvStudents.length > 0) {
+        const presentCount = currentHdvStudents.filter(s => s.present === true).length;
+        const totalStudents = totals.totalStudents;
+        if (presentCount !== totalStudents) {
+          alert(`⚠️ CẢNH BÁO: SỐ LƯỢNG HỌC SINH KHÔNG KHỚP!\n\n` +
+                `• Số lượng học sinh ở mục 3 (Điểm danh có mặt): ${presentCount} học sinh\n` +
+                `• Tổng số học sinh các lớp khai báo (Mục 4): ${totalStudents} học sinh\n` +
+                `• Chênh lệch: ${Math.abs(totalStudents - presentCount)} học sinh\n\n` +
+                `Số lượng học sinh tổng và danh sách không khớp, yêu cầu kiểm tra lại và không thể gửi được!`);
+          return showToast('Số lượng học sinh tổng và danh sách không khớp, yêu cầu kiểm tra lại!', 'error');
+        }
+      }
+      // 3. Kiểm tra đầy đủ thông số kỹ thuật xe, SĐT 10 số & Xếp hạng Xe / Lái xe (bắt buộc trước khi kết thúc tour)
+      const qlxCheck = validateQlxFields(true);
+      if (!qlxCheck.valid) {
+        if (qlxCheck.focusId) {
+          const focusEl = document.getElementById(qlxCheck.focusId);
+          if (focusEl) {
+            focusEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            setTimeout(() => {
+              if (typeof focusEl.focus === 'function' && (focusEl.tagName === 'INPUT' || focusEl.tagName === 'SELECT')) {
+                focusEl.focus();
+              }
+            }, 250);
+          }
+        }
+        return showToast(qlxCheck.message, 'error');
+      }
+      const qlxInfo = qlxCheck.data;
+      document.getElementById('licensePlateInput').value = qlxInfo.licensePlate;
+      document.getElementById('driverPhoneInput').value = qlxInfo.driverPhone;
+      syncQuickEvalHeader();
+
       const rows = document.querySelectorAll('#classListContainer .class-item-row');
       let classDetailHtml = '';
 
@@ -7062,25 +8505,52 @@
       document.getElementById('endTourChildCount').textContent = totals.childCount + ' người';
       document.getElementById('endTourTotalPeople').textContent = totals.totalPeople + ' người';
 
-      // 3. Hiển thị danh sách thu nhỏ tất cả các tờ feedback trong hộp thoại xác nhận
+      // Hiển thị tóm tắt Đánh giá Xe & Lái xe sẽ đồng bộ về phần mềm Quản lý Xe
+      const qlxSumBox = document.getElementById('endTourQlxSummary');
+      if (qlxSumBox) {
+        qlxSumBox.innerHTML = `
+          <div class="font-extrabold text-emerald-950 flex items-center justify-between border-b border-emerald-200 pb-1">
+            <span>🚗 Thông tin & Xếp hạng Xe / Lái xe:</span>
+            <span class="text-[10px] font-bold text-emerald-700">Đồng bộ QL Xe</span>
+          </div>
+          <div class="flex items-center justify-between gap-2 pt-0.5">
+            <span class="text-slate-700">Biển số: <strong class="text-slate-900 uppercase">${escapeHtml(qlxInfo.licensePlate)}</strong></span>
+            <span class="qlx-rank-pill rank-${escapeHtml(qlxInfo.vehicleRank)}">Xe: Hạng ${escapeHtml(qlxInfo.vehicleRank)}</span>
+          </div>
+          <div class="text-[10px] text-slate-600">
+            ${escapeHtml(qlxInfo.seatType)} • ${escapeHtml(qlxInfo.model)} • Màu ${escapeHtml(qlxInfo.color)} • Loa: ${escapeHtml(qlxInfo.audioQuality)} • SX ${escapeHtml(qlxInfo.year)}
+          </div>
+          <div class="flex items-center justify-between gap-2 pt-0.5 border-t border-emerald-200/70">
+            <span class="text-slate-700">Lái xe: <strong class="text-slate-900">${escapeHtml(qlxInfo.driverName)}</strong> (<span class="font-mono font-bold">${escapeHtml(qlxInfo.driverPhone)}</span>)</span>
+            <span class="qlx-rank-pill rank-${escapeHtml(qlxInfo.driverRank)}">Lái xe: Hạng ${escapeHtml(qlxInfo.driverRank)}</span>
+          </div>
+          ${qlxInfo.notes ? `<div class="text-[10px] text-slate-600 italic">Ghi chú: "${escapeHtml(qlxInfo.notes)}"</div>` : ''}
+        `;
+      }
+
+      // 4. Hiển thị danh sách thu nhỏ tất cả các tờ feedback trong hộp thoại xác nhận
       const thumbBox = document.getElementById('endTourFeedbackThumbsContainer');
       const badgeCount = document.getElementById('endTourFeedbackCountBadge');
       if (badgeCount) badgeCount.textContent = `${currentFeedbackImages.length} tờ`;
 
       if (thumbBox) {
         thumbBox.innerHTML = '';
-        currentFeedbackImages.forEach((imgBase64, i) => {
-          const div = document.createElement('div');
-          div.className = 'w-16 h-20 bg-white border border-slate-300 rounded overflow-hidden flex-shrink-0 relative';
-          div.innerHTML = `
-            <img src="${imgBase64}" alt="Tờ ${i + 1}" class="w-full h-full object-cover" />
-            <span class="absolute bottom-0 inset-x-0 bg-slate-900/70 text-white text-[8px] text-center font-bold">Tờ ${i + 1}</span>
-          `;
-          thumbBox.appendChild(div);
-        });
+        if (currentFeedbackImages.length === 0) {
+          thumbBox.innerHTML = '<span class="text-[11px] font-bold text-emerald-700 px-1">✓ Giáo viên đã xác nhận Phiếu đánh giá trực tuyến</span>';
+        } else {
+          currentFeedbackImages.forEach((imgBase64, i) => {
+            const div = document.createElement('div');
+            div.className = 'w-16 h-20 bg-white border border-slate-300 rounded overflow-hidden flex-shrink-0 relative';
+            div.innerHTML = `
+              <img src="${imgBase64}" alt="Tờ ${i + 1}" class="w-full h-full object-cover" />
+              <span class="absolute bottom-0 inset-x-0 bg-slate-900/70 text-white text-[8px] text-center font-bold">Tờ ${i + 1}</span>
+            `;
+            thumbBox.appendChild(div);
+          });
+        }
       }
 
-      // 4. Mở modal xác nhận
+      // 5. Mở modal xác nhận
       const modal = document.getElementById('endTourConfirmModal');
       if (modal) {
         modal.classList.remove('hidden');
@@ -7118,23 +8588,74 @@
       const vehicleName = formatVehicleOrClassName(document.getElementById("hdvVehicleInput")?.value);
       const hdvName = document.getElementById("hdvNameInput")?.value.trim();
 
+      if (!progId) return showToast('Vui lòng chọn Chương trình!', 'error');
+      if (!vehicleName) return showToast('Vui lòng chọn xe / lớp phụ trách!', 'error');
+      if (currentLoadedProgramClasses && currentLoadedProgramClasses.length > 0) {
+        const isLegit = currentLoadedProgramClasses.some(c => c.className === vehicleName || normalizeVehicleKey(c.className) === normalizeVehicleKey(vehicleName));
+        if (!isLegit) {
+          return showToast('Xe không hợp lệ! Vui lòng chọn đúng xe trong danh sách do Quản trị tạo.', 'error');
+        }
+      }
+
       const btnSubmit = document.getElementById("btnConfirmEndTourSubmit");
       const origText = btnSubmit ? btnSubmit.innerHTML : "";
+
+      // Kiểm tra đối chiếu số lượng học sinh trước khi gửi lệnh kết thúc tour
+      const totals = collectClassesAndTotals();
+      if (currentHdvStudents && currentHdvStudents.length > 0) {
+        const presentCount = currentHdvStudents.filter(s => s.present === true).length;
+        if (presentCount !== totals.totalStudents) {
+          alert(`⚠️ CẢNH BÁO: SỐ LƯỢNG HỌC SINH KHÔNG KHỚP!\n\n` +
+                `• Số lượng học sinh ở mục 3 (Điểm danh có mặt): ${presentCount} học sinh\n` +
+                `• Tổng số học sinh các lớp khai báo (Mục 4): ${totals.totalStudents} học sinh\n` +
+                `• Chênh lệch: ${Math.abs(totals.totalStudents - presentCount)} học sinh\n\n` +
+                `Số lượng học sinh tổng và danh sách không khớp, yêu cầu kiểm tra lại và không thể kết thúc tour!`);
+          if (btnSubmit) { btnSubmit.disabled = false; btnSubmit.innerHTML = origText; }
+          return showToast('Số lượng học sinh tổng và danh sách không khớp, yêu cầu kiểm tra lại!', 'error');
+        }
+      }
+
+      // Kiểm tra lại đầy đủ thông số & xếp hạng Xe / Lái xe trước khi hoàn tất
+      const qlxCheck = validateQlxFields(true);
+      if (!qlxCheck.valid) {
+        closeEndTourConfirmModal();
+        if (qlxCheck.focusId) {
+          const focusEl = document.getElementById(qlxCheck.focusId);
+          if (focusEl) {
+            focusEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            setTimeout(() => {
+              if (typeof focusEl.focus === 'function' && (focusEl.tagName === 'INPUT' || focusEl.tagName === 'SELECT')) {
+                focusEl.focus();
+              }
+            }, 250);
+          }
+        }
+        return showToast(qlxCheck.message, 'error');
+      }
+      const qlxInfo = qlxCheck.data;
+      document.getElementById('licensePlateInput').value = qlxInfo.licensePlate;
+      document.getElementById('driverPhoneInput').value = qlxInfo.driverPhone;
+
       if (btnSubmit) {
         btnSubmit.disabled = true;
-        btnSubmit.innerHTML = `⏳ Đang tải ${currentFeedbackImages.length} ảnh lên Drive...`;
+        btnSubmit.innerHTML = currentFeedbackImages.length > 0
+          ? `⏳ Đang tải ${currentFeedbackImages.length} ảnh & đồng bộ QL Xe...`
+          : `⏳ Đang hoàn tất & đồng bộ Quản lý Xe...`;
       }
 
       try {
-        const res = await callApi({
-          action: "uploadTourFeedback",
-          programId: progId,
-          programName: progObj ? progObj.name : "",
-          tourDate: progObj ? progObj.date : "",
-          vehicleName: vehicleName,
-          hdvName: hdvName,
-          images: currentFeedbackImages
-        });
+        const [res] = await Promise.all([
+          callApi({
+            action: "uploadTourFeedback",
+            programId: progId,
+            programName: progObj ? progObj.name : "",
+            tourDate: progObj ? progObj.date : "",
+            vehicleName: vehicleName,
+            hdvName: hdvName,
+            images: currentFeedbackImages
+          }),
+          syncEvaluationToQuanLyXe(qlxInfo, progObj ? progObj.name : "")
+        ]);
 
         if (!res.success) throw new Error(res.message);
 
@@ -7149,10 +8670,28 @@
             programId: progId,
             vehicleName: vehicleName,
             status: '🏁 Kết thúc tour',
+            licensePlate: qlxInfo.licensePlate,
+            driverPhone: qlxInfo.driverPhone,
+            driverName: qlxInfo.driverName,
             updatedAt: new Date().toISOString()
           },
           savedAt: Date.now()
         };
+
+        // Cập nhật cache bảng Điều hành nếu đang có xe này
+        const existingIdx = summaryVehiclesCache.findIndex(v => String(v.programId) === String(progId) && normalizeVehicleKey(v.vehicleName) === normalizeVehicleKey(vehicleName));
+        if (existingIdx !== -1) {
+          summaryVehiclesCache[existingIdx] = {
+            ...summaryVehiclesCache[existingIdx],
+            status: '🏁 Kết thúc tour',
+            licensePlate: qlxInfo.licensePlate,
+            driverPhone: qlxInfo.driverPhone,
+            driverName: qlxInfo.driverName
+          };
+          if (typeof renderSummaryDashboardTable === 'function') {
+            renderSummaryDashboardTable(summaryVehiclesCache);
+          }
+        }
 
         // 3. Ngắt kết nối GPS ngay lập tức
         stopAllGpsTracking();
@@ -7220,7 +8759,24 @@
         statusSelect.disabled = true;
       }
 
-      // 5. Ngắt định vị GPS
+      // 5. Khóa các ô thông tin xe, tài xế và đánh giá xếp hạng Quản lý Xe
+      [
+        'licensePlateInput', 'driverPhoneInput', 'driverNameInput',
+        'vehicleSeatTypeInput', 'vehicleColorInput', 'vehicleModelInput',
+        'vehicleAudioInput', 'vehicleYearInput', 'qlxEvalNotesInput', 'qlxEvalNotesSec5'
+      ].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) {
+          el.disabled = true;
+          el.classList.add('bg-slate-100', 'cursor-not-allowed');
+        }
+      });
+      document.querySelectorAll('#qlxVehicleEvalCard .qlx-rank-btn, #sec5QlxQuickEvalCard .qlx-rank-btn, #vehicleModelQuickChips button').forEach(b => {
+        b.disabled = true;
+        b.classList.add('pointer-events-none', 'opacity-65');
+      });
+
+      // 6. Ngắt định vị GPS
       stopAllGpsTracking();
     }
 
@@ -7250,6 +8806,22 @@
       if (statusSelect) {
         statusSelect.disabled = false;
       }
+
+      [
+        'licensePlateInput', 'driverPhoneInput', 'driverNameInput',
+        'vehicleSeatTypeInput', 'vehicleColorInput', 'vehicleModelInput',
+        'vehicleAudioInput', 'vehicleYearInput', 'qlxEvalNotesInput', 'qlxEvalNotesSec5'
+      ].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) {
+          el.disabled = false;
+          el.classList.remove('bg-slate-100', 'cursor-not-allowed');
+        }
+      });
+      document.querySelectorAll('#qlxVehicleEvalCard .qlx-rank-btn, #sec5QlxQuickEvalCard .qlx-rank-btn, #vehicleModelQuickChips button').forEach(b => {
+        b.disabled = false;
+        b.classList.remove('pointer-events-none', 'opacity-65');
+      });
     }
 
     // ==============================================================
@@ -7261,6 +8833,81 @@
     var teacherEvalStudentList = [];
     var teacherEvalAbsentList = [];
     var teacherEvalExtraList = [];
+
+    // 0. Định dạng ngày tiếng Việt chuẩn: Ngày/tháng/năm (chỉ ghi số dd/MM/yyyy)
+    function formatVietnameseDate(dateStr) {
+      if (!dateStr) {
+        const now = new Date();
+        const d = String(now.getDate()).padStart(2, '0');
+        const m = String(now.getMonth() + 1).padStart(2, '0');
+        return `${d}/${m}/${now.getFullYear()}`;
+      }
+      const str = String(dateStr).trim();
+      const mWord = str.match(/(?:ngày\s*)?(\d{1,2})[\s,\/.-]+tháng\s*(\d{1,2})[\s,\/.-]+năm\s*(\d{4})/i);
+      if (mWord) {
+        return `${mWord[1].padStart(2, '0')}/${mWord[2].padStart(2, '0')}/${mWord[3]}`;
+      }
+      const mIso = str.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})/);
+      if (mIso) {
+        return `${mIso[3].padStart(2, '0')}/${mIso[2].padStart(2, '0')}/${mIso[1]}`;
+      }
+      const mVn = str.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})/);
+      if (mVn) {
+        return `${mVn[1].padStart(2, '0')}/${mVn[2].padStart(2, '0')}/${mVn[3]}`;
+      }
+      const parsed = new Date(str);
+      if (!isNaN(parsed.getTime())) {
+        const d = String(parsed.getDate()).padStart(2, '0');
+        const m = String(parsed.getMonth() + 1).padStart(2, '0');
+        return `${d}/${m}/${parsed.getFullYear()}`;
+      }
+      return str;
+    }
+
+    // Cập nhật giá trị hiển thị dạng chữ bình thường và hidden input cho Mục I
+    function setTeacherFeedbackField(id, val) {
+      const hidden = document.getElementById(id);
+      if (hidden) hidden.value = val || '';
+      const display = document.getElementById(id + 'Display');
+      if (display) display.textContent = val || '-';
+    }
+
+    // Nhận diện mã máy độc nhất (Persistent Device Token)
+    function getOrCreateDeviceId() {
+      let id = localStorage.getItem('APP_UNIQUE_DEVICE_ID');
+      if (!id) {
+        id = 'DEV_' + Date.now().toString(36) + '_' + Math.random().toString(36).substring(2, 9);
+        localStorage.setItem('APP_UNIQUE_DEVICE_ID', id);
+      }
+      return id;
+    }
+
+    // Kiểm tra có phải máy của Hướng dẫn viên (đề phòng HDV tự điền phiếu đánh giá)
+    function checkIsHdvDevice() {
+      const urlParams = getAppUrlParams();
+      const hdvDevId = urlParams.get('hdvDevId') || '';
+      const currentDevId = getOrCreateDeviceId();
+      const progId = urlParams.get('progId') || urlParams.get('tour') || '';
+      const vehicleName = urlParams.get('vehicle') || urlParams.get('class') || '';
+      const vKey = progId + '__' + normalizeVehicleKey(vehicleName);
+
+      // 1. So sánh mã máy của máy hiện tại với mã máy HDV tạo link
+      if (hdvDevId && currentDevId === hdvDevId) {
+        return true;
+      }
+
+      // 2. Kiểm tra bộ nhớ máy: Máy này đã đăng nhập hoặc khóa cố định tài khoản HDV
+      if (localStorage.getItem(LS_HDV_LOCKED) === '1' || localStorage.getItem(LS_HDV_NAME)) {
+        return true;
+      }
+
+      // 3. Máy này đã từng tạo link đánh giá cho xe này
+      if (localStorage.getItem('HDV_DEVICE_ID_' + vKey) === currentDevId) {
+        return true;
+      }
+
+      return false;
+    }
 
     // 1. Nhận diện thiết bị người dùng (Device Name Detection)
     function getDeviceIdentifier() {
@@ -7390,7 +9037,7 @@
       // Điền sẵn thông tin xe & ngày
       const dateEl = document.getElementById('shareEvalDateText');
       const vehEl = document.getElementById('shareEvalVehicleText');
-      if (dateEl) dateEl.textContent = dateText;
+      if (dateEl) dateEl.textContent = formatVietnameseDate(dateText);
       if (vehEl) vehEl.textContent = vehicleName;
 
       // Khôi phục Tên trường & Địa điểm nếu đã lưu trước đó
@@ -7434,14 +9081,25 @@
         return showToast('Vui lòng nhập Địa điểm!', 'error');
       }
 
+      // Lấy thông tin HDV và Lái xe trên máy HDV để tự động điền vào Mục I
+      const hdvName = (document.getElementById('hdvNameInput')?.value || '').trim();
+      const hdvPhone = (document.getElementById('hdvPhoneInput')?.value || '').trim();
+      const licensePlate = (document.getElementById('licensePlateInput')?.value || '').trim();
+      const driverName = (document.getElementById('driverNameInput')?.value || '').trim();
+      const driverPhone = (document.getElementById('driverPhoneInput')?.value || '').trim();
+
       // Lưu lại để không phải gõ lại
       const vKey = progId + '__' + normalizeVehicleKey(vehicleName);
       localStorage.setItem('EVAL_SCHOOL_' + vKey, school);
       localStorage.setItem('EVAL_LOC_' + vKey, location);
 
-      // Tạo URL hoàn chỉnh
+      // Lưu mã máy HDV tạo link vào bộ nhớ
+      const myDeviceId = getOrCreateDeviceId();
+      localStorage.setItem('HDV_DEVICE_ID_' + vKey, myDeviceId);
+
+      // Tạo URL hoàn chỉnh kèm mã máy HDV và thông tin HDV / Lái xe để điền tự động
       const baseCleanUrl = window.location.origin + window.location.pathname;
-      const evalUrl = `${baseCleanUrl}?mode=feedback&progId=${encodeURIComponent(progId)}&vehicle=${encodeURIComponent(vehicleName)}&school=${encodeURIComponent(school)}&location=${encodeURIComponent(location)}`;
+      const evalUrl = `${baseCleanUrl}?mode=feedback&progId=${encodeURIComponent(progId)}&vehicle=${encodeURIComponent(vehicleName)}&school=${encodeURIComponent(school)}&location=${encodeURIComponent(location)}&hdvDevId=${encodeURIComponent(myDeviceId)}&hdvName=${encodeURIComponent(hdvName)}&hdvPhone=${encodeURIComponent(hdvPhone)}&licensePlate=${encodeURIComponent(licensePlate)}&driverName=${encodeURIComponent(driverName)}&driverPhone=${encodeURIComponent(driverPhone)}`;
 
       const linkInp = document.getElementById('shareEvalGeneratedLinkInput');
       if (linkInp) linkInp.value = evalUrl;
@@ -7501,10 +9159,31 @@
 
       document.getElementById('hdvViewSchool').textContent = data.school || '-';
       document.getElementById('hdvViewLocation').textContent = data.location || '-';
-      document.getElementById('hdvViewDate').textContent = data.date || '-';
+      document.getElementById('hdvViewDate').textContent = formatVietnameseDate(data.date);
+      const hdvHdvName = document.getElementById('hdvViewHdvName');
+      if (hdvHdvName) hdvHdvName.textContent = data.hdvName || '-';
+      const hdvHdvPhone = document.getElementById('hdvViewHdvPhone');
+      if (hdvHdvPhone) hdvHdvPhone.textContent = data.hdvPhone || '-';
+      const hdvLic = document.getElementById('hdvViewLicensePlate');
+      if (hdvLic) hdvLic.textContent = data.licensePlate || '-';
+      const hdvDrv = document.getElementById('hdvViewDriverName');
+      if (hdvDrv) hdvDrv.textContent = data.driverName || '-';
+      const hdvDrvPhone = document.getElementById('hdvViewDriverPhone');
+      if (hdvDrvPhone) hdvDrvPhone.textContent = data.driverPhone || '-';
       document.getElementById('hdvViewTeacher').textContent = data.teacherName || '-';
       document.getElementById('hdvViewTeacherPhone').textContent = data.teacherPhone || '-';
       document.getElementById('hdvViewVehicle').textContent = data.vehicleName || '-';
+
+      // Nút mở file PDF nếu đã có
+      const hdvPdfBtn = document.getElementById('hdvViewPdfLink');
+      if (hdvPdfBtn) {
+        if (data.pdfUrl) {
+          hdvPdfBtn.href = data.pdfUrl;
+          hdvPdfBtn.classList.remove('hidden');
+        } else {
+          hdvPdfBtn.classList.add('hidden');
+        }
+      }
 
       document.getElementById('hdvViewAuditDevice').textContent = `📱 Máy hoàn thành phiếu: ${data.deviceName || 'Không rõ'}`;
       document.getElementById('hdvViewAuditTime').textContent = `⏰ Xác nhận lúc: ${data.submittedAt || '-'}`;
@@ -7596,17 +9275,40 @@
       const vehicleName = urlParams.get('vehicle') || urlParams.get('class') || '';
       const school = urlParams.get('school') || '';
       const location = urlParams.get('location') || '';
+      const paramHdvName = urlParams.get('hdvName') || '';
+      const paramHdvPhone = urlParams.get('hdvPhone') || '';
+      const paramLicensePlate = urlParams.get('licensePlate') || '';
+      const paramDriverName = urlParams.get('driverName') || '';
+      const paramDriverPhone = urlParams.get('driverPhone') || '';
 
-      // Phần I: Thông tin chung
-      const tfSchool = document.getElementById('tfSchoolName');
-      const tfLoc = document.getElementById('tfLocation');
-      const tfDate = document.getElementById('tfDate');
+      // Phần I: Thông tin chung (hiển thị dưới dạng text bình thường, không sửa)
+      setTeacherFeedbackField('tfSchoolName', school || 'Đoàn dã ngoại học sinh');
+      setTeacherFeedbackField('tfLocation', location || 'Điểm tham quan theo chương trình');
+      setTeacherFeedbackField('tfDate', formatVietnameseDate(new Date()));
+      setTeacherFeedbackField('tfOrganizer', 'Công ty cổ phần Viện Khoa Học An toàn và Trung tâm ABA');
+      setTeacherFeedbackField('tfHdvName', paramHdvName);
+      setTeacherFeedbackField('tfHdvPhone', paramHdvPhone);
+      setTeacherFeedbackField('tfLicensePlate', paramLicensePlate);
+      setTeacherFeedbackField('tfDriverName', paramDriverName);
+      setTeacherFeedbackField('tfDriverPhone', paramDriverPhone);
+
       const tfVeh = document.getElementById('tfVehicleName');
-
-      if (tfSchool) tfSchool.value = school || 'Đoàn dã ngoại học sinh';
-      if (tfLoc) tfLoc.value = location || 'Điểm tham quan theo chương trình';
-      if (tfDate) tfDate.value = new Date().toISOString().split('T')[0];
       if (tfVeh) tfVeh.value = vehicleName || 'Xe đoàn';
+
+      // Kiểm tra đề phòng HDV tự làm giả / tự điền phiếu trên máy của HDV
+      const isHdv = checkIsHdvDevice();
+      const hdvWarnBanner = document.getElementById('hdvDeviceWarningBanner');
+      const btnSubmitTf = document.getElementById('btnOpenTeacherSubmit');
+
+      if (isHdv) {
+        if (hdvWarnBanner) hdvWarnBanner.classList.remove('hidden');
+        if (btnSubmitTf) {
+          btnSubmitTf.className = 'w-full bg-rose-100 border-2 border-rose-400 text-rose-700 font-extrabold py-3.5 px-6 rounded-2xl text-xs shadow flex items-center justify-center gap-2 cursor-not-allowed';
+          btnSubmitTf.innerHTML = '<span>🚫</span> HDV KHÔNG THỂ TỰ ĐIỀN PHIẾU ĐÁNH GIÁ';
+        }
+      } else {
+        if (hdvWarnBanner) hdvWarnBanner.classList.add('hidden');
+      }
 
       // Kiểm tra xem phiếu này đã xác nhận trước đó chưa (trong localStorage hoặc từ server)
       const vKey = progId + '__' + normalizeVehicleKey(vehicleName);
@@ -7629,11 +9331,42 @@
         const tPhoneInput = document.getElementById('tfTeacherPhone');
 
         if (existingEval) {
+          if (existingEval.school) setTeacherFeedbackField('tfSchoolName', existingEval.school);
+          if (existingEval.location) setTeacherFeedbackField('tfLocation', existingEval.location);
+          if (existingEval.date) setTeacherFeedbackField('tfDate', formatVietnameseDate(existingEval.date));
+          if (existingEval.hdvName) setTeacherFeedbackField('tfHdvName', existingEval.hdvName);
+          if (existingEval.hdvPhone) setTeacherFeedbackField('tfHdvPhone', existingEval.hdvPhone);
+          if (existingEval.licensePlate) setTeacherFeedbackField('tfLicensePlate', existingEval.licensePlate);
+          if (existingEval.driverName) setTeacherFeedbackField('tfDriverName', existingEval.driverName);
+          if (existingEval.driverPhone) setTeacherFeedbackField('tfDriverPhone', existingEval.driverPhone);
+
           if (tNameInput) tNameInput.value = existingEval.teacherName || '';
           if (tPhoneInput) tPhoneInput.value = existingEval.teacherPhone || '';
         } else if (vehData) {
           if (tNameInput) tNameInput.value = vehData.leaderName || '';
           if (tPhoneInput) tPhoneInput.value = vehData.leaderPhone || '';
+        }
+
+        // Tự động điền HDV và Lái xe từ vehData nếu trước đó chưa có hoặc rỗng
+        if (vehData) {
+          if (vehData.school && (!document.getElementById('tfSchoolName')?.value || document.getElementById('tfSchoolName')?.value === 'Đoàn dã ngoại học sinh')) {
+            setTeacherFeedbackField('tfSchoolName', vehData.school);
+          }
+          if (vehData.hdvName && (!document.getElementById('tfHdvName')?.value || !paramHdvName)) {
+            setTeacherFeedbackField('tfHdvName', vehData.hdvName);
+          }
+          if (vehData.hdvPhone && (!document.getElementById('tfHdvPhone')?.value || !paramHdvPhone)) {
+            setTeacherFeedbackField('tfHdvPhone', vehData.hdvPhone);
+          }
+          if (vehData.licensePlate && (!document.getElementById('tfLicensePlate')?.value || !paramLicensePlate)) {
+            setTeacherFeedbackField('tfLicensePlate', vehData.licensePlate);
+          }
+          if (vehData.driverName && (!document.getElementById('tfDriverName')?.value || !paramDriverName)) {
+            setTeacherFeedbackField('tfDriverName', vehData.driverName);
+          }
+          if (vehData.driverPhone && (!document.getElementById('tfDriverPhone')?.value || !paramDriverPhone)) {
+            setTeacherFeedbackField('tfDriverPhone', vehData.driverPhone);
+          }
         }
 
         // Quân số
@@ -7689,6 +9422,35 @@
         window.currentFullStudentList = stuList;
         renderTeacherStudentTable(stuList);
 
+        // ĐỐI CHIẾU VÀ CẬP NHẬT TỔNG SỐ HỌC SINH CHUẨN XÁC THEO DANH SÁCH (BAO GỒM BỔ SUNG, TRỪ VẮNG)
+        if (stuList && stuList.length > 0) {
+          const presents = stuList.filter(s => s.present !== false && s.status !== 'absent');
+          const extras = stuList.filter(s => s.isExtra || s.note === 'Bổ sung' || String(s.note || '').includes('thêm'));
+          const originalCount = stuList.length - extras.length;
+
+          // Tổng số học sinh thực tế = số học sinh có mặt (bao gồm cả bổ sung)
+          const actualStuFixed = presents.length;
+          const regStuFixed = (originalCount > 0) ? originalCount : (vehData?.excelStudentCount || stuList.length);
+
+          if (badgeEl) badgeEl.textContent = `Tổng: ${actualStuFixed + teachers + parents + children} thành viên`;
+          if (breakdownEl) {
+            let h = `<div>• Tổng số: <strong>${actualStuFixed}</strong> học sinh / <strong>${regStuFixed}</strong> học sinh đăng ký</div>`;
+            h += `<div>• Giáo viên phụ trách: <strong>${teachers}</strong> thầy/cô</div>`;
+            if (parents > 0) h += `<div>• Phụ huynh đi cùng: <strong>${parents}</strong> người</div>`;
+            if (children > 0) h += `<div>• Trẻ em đi kèm: <strong>${children}</strong> bé</div>`;
+            breakdownEl.innerHTML = h;
+          }
+
+          if (classes && classes.length === 1) {
+            classes[0].students = actualStuFixed;
+            if (clsBreakdownEl) {
+              clsBreakdownEl.innerHTML = `<div>1. Lớp <strong>${escapeHtml(classes[0].className || '')}</strong>: ${actualStuFixed} học sinh` +
+                (Number(classes[0].parents) > 0 ? `, ${classes[0].parents} phụ huynh` : '') +
+                (Number(classes[0].children) > 0 ? `, ${classes[0].children} trẻ em` : '') + `</div>`;
+            }
+          }
+        }
+
         // Nếu đã xác nhận trước đó: Khóa toàn bộ form!
         if (existingEval && existingEval.confirmed) {
           lockTeacherEvaluationForm(existingEval);
@@ -7737,6 +9499,12 @@
 
     // 6. GIÁO VIÊN BẤM "GỬI PHIẾU" -> HIỆN POPUP XÁC NHẬN TRANG TRỌNG
     function openTeacherSubmitConfirmationModal() {
+      // Đề phòng HDV tự điền phiếu trên máy HDV
+      if (checkIsHdvDevice()) {
+        alert('⚠️ CẢNH BÁO:\n\nHDV không thể tự điền Phiếu đánh giá chất lượng chương trình!\n\nĐề phòng HDV tự làm giả đánh giá, Phiếu đánh giá chất lượng bắt buộc phải do chính Giáo viên trực tiếp điền và gửi trên thiết bị của Giáo viên.');
+        return showToast('HDV không thể tự điền Phiếu đánh giá!', 'error');
+      }
+
       const tName = (document.getElementById('tfTeacherName')?.value || '').trim();
       const tPhone = (document.getElementById('tfTeacherPhone')?.value || '').trim();
 
@@ -7768,9 +9536,11 @@
       const list = window.currentFullStudentList || [];
       const absents = list.filter(s => s.present === false || s.status === 'absent');
       const extras = list.filter(s => s.isExtra || s.note === 'Bổ sung' || String(s.note || '').includes('thêm'));
-      
-      const actualStu = list.length > 0 ? (list.length - absents.length) : (parseInt(document.getElementById('tfTotalSummaryBadge')?.textContent) || 0);
-      const regStu = list.length > 0 ? list.length : actualStu;
+      const presents = list.filter(s => s.present !== false && s.status !== 'absent');
+      const originalCount = list.length - extras.length;
+
+      const actualStu = list.length > 0 ? presents.length : (parseInt(document.getElementById('tfTotalSummaryBadge')?.textContent) || 0);
+      const regStu = (list.length > 0 && originalCount > 0) ? originalCount : (list.length || actualStu);
       
       let msg = `Xin trân trọng cảm ơn thầy/cô đã đồng hành cùng BTC trong chuyến đi hôm nay.<br/><br/>
       Trên xe hôm nay có tổng số <strong>${actualStu}</strong> học sinh / <strong>${regStu}</strong> học sinh đăng ký, <strong>1</strong> giáo viên`;
@@ -7803,6 +9573,12 @@
 
     // Giáo viên ấn nút "Xác nhận" (Thẻ xanh)
     async function executeTeacherEvaluationSubmit() {
+      // Đề phòng HDV tự điền phiếu trên máy HDV
+      if (checkIsHdvDevice()) {
+        showHdvBlockedEvalModal();
+        return;
+      }
+
       const btn = document.getElementById('btnTeacherExecuteSubmit');
       if (btn) {
         btn.disabled = true;
@@ -7815,8 +9591,13 @@
 
       const school = document.getElementById('tfSchoolName')?.value || '';
       const location = document.getElementById('tfLocation')?.value || '';
-      const date = document.getElementById('tfDate')?.value || '';
-      const organizer = document.getElementById('tfOrganizer')?.value || '';
+      const date = formatVietnameseDate(document.getElementById('tfDate')?.value || '');
+      const organizer = document.getElementById('tfOrganizer')?.value || 'Công ty cổ phần Viện Khoa Học An toàn và Trung tâm ABA';
+      const hdvName = document.getElementById('tfHdvName')?.value || '';
+      const hdvPhone = document.getElementById('tfHdvPhone')?.value || '';
+      const licensePlate = document.getElementById('tfLicensePlate')?.value || '';
+      const driverName = document.getElementById('tfDriverName')?.value || '';
+      const driverPhone = document.getElementById('tfDriverPhone')?.value || '';
       const teacherName = (document.getElementById('tfTeacherName')?.value || '').trim();
       const teacherPhone = (document.getElementById('tfTeacherPhone')?.value || '').trim();
 
@@ -7829,17 +9610,29 @@
       const now = new Date();
       const submittedAt = now.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) + ' ' + now.toLocaleDateString('vi-VN');
 
-      const evalData = {
+      const list = window.currentFullStudentList || [];
+      const presents = list.filter(s => s.present !== false && s.status !== 'absent');
+      const extras = list.filter(s => s.isExtra || s.note === 'Bổ sung' || String(s.note || '').includes('thêm'));
+      const originalCount = list.length - extras.length;
+      const actualStu = list.length > 0 ? presents.length : (parseInt(document.getElementById('tfTotalSummaryBadge')?.textContent) || 0);
+      const regStu = (list.length > 0 && originalCount > 0) ? originalCount : (list.length || actualStu);
+
+      let evalData = {
         school: school,
         location: location,
         date: date,
         organizer: organizer,
+        hdvName: hdvName,
+        hdvPhone: hdvPhone,
+        licensePlate: licensePlate,
+        driverName: driverName,
+        driverPhone: driverPhone,
         teacherName: teacherName,
         teacherPhone: teacherPhone,
         vehicleName: vehicleName,
         totalMembers: {
-          students: (window.currentFullStudentList || []).filter(s => s.present !== false && s.status !== 'absent').length,
-          registeredStudents: (window.currentFullStudentList || []).length,
+          students: actualStu,
+          registeredStudents: regStu,
           teachers: 1,
           parents: 0,
           children: 0
@@ -7860,31 +9653,87 @@
       };
 
       try {
-        // Gửi lên Apps Script lưu vào Cột 25 (Phiếu Đánh Giá JSON)
-        await callApi({
+        const vKey = progId + '__' + normalizeVehicleKey(vehicleName);
+        const myDeviceId = getOrCreateDeviceId();
+        const hdvDevId = urlParams.get('hdvDevId') || localStorage.getItem('HDV_DEVICE_ID_' + vKey) || '';
+
+        // Gửi lên Apps Script lưu vào Cột 25 (Phiếu Đánh Giá JSON) và tự động tạo file PDF trên Drive
+        const res = await callApi({
           action: 'saveTeacherEvaluation',
           programId: progId,
           vehicleName: vehicleName,
           teacherName: teacherName,
           teacherPhone: teacherPhone,
+          evalDeviceId: myDeviceId,
+          hdvDeviceId: hdvDevId,
           evaluationData: evalData
         });
 
+        if (res && !res.success) throw new Error(res.message);
+        if (res && res.evaluationData) {
+          evalData = res.evaluationData;
+        }
+
         // Khóa lưu tại máy giáo viên
-        const vKey = progId + '__' + normalizeVehicleKey(vehicleName);
         localStorage.setItem('TEACHER_EVAL_SAVED_' + vKey, JSON.stringify(evalData));
 
         closeTeacherSubmitConfirmationModal();
         lockTeacherEvaluationForm(evalData);
-        alert('🎉 XÁC NHẬN THÀNH CÔNG!\n\nXin trân trọng cảm ơn Thầy/Cô đã dành thời gian đánh giá và đồng hành cùng Ban tổ chức hôm nay.');
+        showTeacherEvalSuccessModal(evalData);
         showToast('Đã xác nhận và gửi phiếu thành công!', 'success');
 
       } catch (err) {
-        alert('Lỗi lưu phiếu: ' + err.message);
+        showToast('Lỗi lưu phiếu: ' + err.message, 'error');
         if (btn) {
           btn.disabled = false;
           btn.innerHTML = '✓ Xác nhận';
         }
+      }
+    }
+
+    function showTeacherEvalSuccessModal(evalData) {
+      const modal = document.getElementById('teacherEvalSuccessModal');
+      const nameEl = document.getElementById('teacherSuccessNameDisplay');
+      const vehEl = document.getElementById('teacherSuccessVehicleDisplay');
+      const teacherEl = document.getElementById('teacherSuccessTeacherDisplay');
+      const timeEl = document.getElementById('teacherSuccessTimeDisplay');
+
+      const tName = evalData?.teacherName || document.getElementById('tfTeacherName')?.value || 'Thầy/Cô';
+      const vName = evalData?.vehicleName || document.getElementById('tfVehicleName')?.textContent || '';
+      const subTime = evalData?.submittedAt || new Date().toLocaleString('vi-VN');
+
+      if (nameEl) nameEl.textContent = tName;
+      if (teacherEl) teacherEl.textContent = tName;
+      if (vehEl) vehEl.textContent = vName || '-';
+      if (timeEl) timeEl.textContent = subTime;
+
+      if (modal) {
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+      }
+    }
+
+    function closeTeacherEvalSuccessModal() {
+      const modal = document.getElementById('teacherEvalSuccessModal');
+      if (modal) {
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+      }
+    }
+
+    function showHdvBlockedEvalModal() {
+      const modal = document.getElementById('hdvBlockedEvalModal');
+      if (modal) {
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+      }
+    }
+
+    function closeHdvBlockedEvalModal() {
+      const modal = document.getElementById('hdvBlockedEvalModal');
+      if (modal) {
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
       }
     }
 
@@ -7893,6 +9742,16 @@
       if (!evalData) return;
 
       // 1. Điền lại các giá trị đã xác nhận
+      if (evalData.school) setTeacherFeedbackField('tfSchoolName', evalData.school);
+      if (evalData.location) setTeacherFeedbackField('tfLocation', evalData.location);
+      if (evalData.date) setTeacherFeedbackField('tfDate', formatVietnameseDate(evalData.date));
+      if (evalData.organizer) setTeacherFeedbackField('tfOrganizer', evalData.organizer);
+      if (evalData.hdvName) setTeacherFeedbackField('tfHdvName', evalData.hdvName);
+      if (evalData.hdvPhone) setTeacherFeedbackField('tfHdvPhone', evalData.hdvPhone);
+      if (evalData.licensePlate) setTeacherFeedbackField('tfLicensePlate', evalData.licensePlate);
+      if (evalData.driverName) setTeacherFeedbackField('tfDriverName', evalData.driverName);
+      if (evalData.driverPhone) setTeacherFeedbackField('tfDriverPhone', evalData.driverPhone);
+
       if (evalData.teacherName) {
         const el = document.getElementById('tfTeacherName');
         if (el) { el.value = evalData.teacherName; el.disabled = true; }
@@ -7983,10 +9842,31 @@
       document.getElementById('summaryEvalAuditDevice').textContent = `📱 Máy hoàn thành phiếu: ${evalData.deviceName || 'Không rõ'}`;
       document.getElementById('summaryEvalAuditTime').textContent = `⏰ Xác nhận lúc: ${evalData.submittedAt || '-'}`;
 
+      // Nút mở PDF nếu có
+      const sPdfLink = document.getElementById('summaryEvalPdfLink');
+      if (sPdfLink) {
+        if (evalData.pdfUrl) {
+          sPdfLink.href = evalData.pdfUrl;
+          sPdfLink.classList.remove('hidden');
+        } else {
+          sPdfLink.classList.add('hidden');
+        }
+      }
+
       // Phần I
       document.getElementById('summaryEvalSchool').textContent = evalData.school || '-';
       document.getElementById('summaryEvalLocation').textContent = evalData.location || '-';
-      document.getElementById('summaryEvalDate').textContent = evalData.date || '-';
+      document.getElementById('summaryEvalDate').textContent = formatVietnameseDate(evalData.date);
+      const sumHdvName = document.getElementById('summaryEvalHdvName');
+      if (sumHdvName) sumHdvName.textContent = evalData.hdvName || '-';
+      const sumHdvPhone = document.getElementById('summaryEvalHdvPhone');
+      if (sumHdvPhone) sumHdvPhone.textContent = evalData.hdvPhone || '-';
+      const sumLic = document.getElementById('summaryEvalLicensePlate');
+      if (sumLic) sumLic.textContent = evalData.licensePlate || '-';
+      const sumDrv = document.getElementById('summaryEvalDriverName');
+      if (sumDrv) sumDrv.textContent = evalData.driverName || '-';
+      const sumDrvPhone = document.getElementById('summaryEvalDriverPhone');
+      if (sumDrvPhone) sumDrvPhone.textContent = evalData.driverPhone || '-';
 
       // Phần II
       document.getElementById('summaryEvalTeacher').textContent = evalData.teacherName || '-';
@@ -8134,8 +10014,18 @@
                 <td style="width: 50%; padding: 2px 0;"><strong>Địa điểm đến:</strong> ${escapeHtml(data.location || '-')}</td>
               </tr>
               <tr>
-                <td style="padding: 2px 0;"><strong>Thời gian:</strong> ${escapeHtml(data.date || '-')}</td>
+                <td style="padding: 2px 0;"><strong>Thời gian:</strong> ${escapeHtml(formatVietnameseDate(data.date))}</td>
                 <td style="padding: 2px 0;"><strong>Đơn vị tổ chức:</strong> Công ty cổ phần Viện Khoa Học An toàn và Trung tâm ABA</td>
+              </tr>
+              <tr>
+                <td colspan="2" style="padding: 2px 0; border-top: 1px dashed #cbd5e1;">
+                  <strong>Họ tên HDV:</strong> ${escapeHtml(data.hdvName || '-')} - <strong>SĐT HDV:</strong> ${escapeHtml(data.hdvPhone || '-')}
+                </td>
+              </tr>
+              <tr>
+                <td colspan="2" style="padding: 2px 0; border-top: 1px dashed #cbd5e1;">
+                  <strong>Biển số xe:</strong> ${escapeHtml(data.licensePlate || '-')} - <strong>Tên lái xe:</strong> ${escapeHtml(data.driverName || '-')} - <strong>SĐT lái xe:</strong> ${escapeHtml(data.driverPhone || '-')}
+                </td>
               </tr>
             </table>
           </div>
@@ -8529,7 +10419,11 @@
     window.onProgramChange = onProgramChange;
     window.handleVehicleBlur = handleVehicleBlur;
     window.syncHdvName = syncHdvName;
+    window.handleHdvChangeVehicle = handleHdvChangeVehicle;
     window.unlockVehicleForCurrentTour = unlockVehicleForCurrentTour;
+    window.openChangeVehicleModal = openChangeVehicleModal;
+    window.closeChangeVehicleModal = closeChangeVehicleModal;
+    window.confirmHdvChangeVehicle = confirmHdvChangeVehicle;
     window.loadActivePrograms = loadActivePrograms;
     window.calculateRealtimeTotals = calculateRealtimeTotals;
     window.openCurrentNoticeModal = openCurrentNoticeModal;
@@ -8567,6 +10461,7 @@
     window.processAndUploadExcelFiles = processAndUploadExcelFiles; window.confirmDeleteTourClass = confirmDeleteTourClass; window.confirmClearAllTourClasses = confirmClearAllTourClasses;
     window.saveGeminiApiKeyAction = saveGeminiApiKeyAction;
     window.confirmHdvLoginModal = confirmHdvLoginModal;
+    window.handleLookupPhone = handleLookupPhone;
     window.requestHdvLogout = requestHdvLogout;
     window.syncTourEndDateDefault = syncTourEndDateDefault;
     window.confirmSummaryDirectPin = confirmSummaryDirectPin;
@@ -8578,9 +10473,11 @@
     window.closeVehicleDropdown = closeVehicleDropdown;
     window.toggleVehicleDropdown = toggleVehicleDropdown;
     window.onVehicleComboboxInput = onVehicleComboboxInput;
+    window.onVehicleComboboxKeyDown = onVehicleComboboxKeyDown;
     window.renderVehicleDropdownOptions = renderVehicleDropdownOptions;
     window.selectVehicleFromCombobox = selectVehicleFromCombobox;
     window.clearSelectedVehicle = clearSelectedVehicle;
+    window.clearVehicleCombobox = clearSelectedVehicle;
     window.validateCoordInput = validateCoordInput;
     window.addDestinationItem = addDestinationItem;
     window.removeDestinationItem = removeDestinationItem;
@@ -8625,6 +10522,10 @@
     window.copyGeneratedTeacherEvalLink = copyGeneratedTeacherEvalLink;
     window.shareTeacherEvalViaZalo = shareTeacherEvalViaZalo;
     window.previewGeneratedTeacherEvalLink = previewGeneratedTeacherEvalLink;
+    window.formatVietnameseDate = formatVietnameseDate;
+    window.setTeacherFeedbackField = setTeacherFeedbackField;
+    window.getOrCreateDeviceId = getOrCreateDeviceId;
+    window.checkIsHdvDevice = checkIsHdvDevice;
     window.openHdvViewEvaluationModal = openHdvViewEvaluationModal;
     window.closeHdvViewEvaluationModal = closeHdvViewEvaluationModal;
     window.printTeacherEvaluationFromHdvModal = printTeacherEvaluationFromHdvModal;
@@ -8648,6 +10549,39 @@
     window.downloadTourReportPdf = downloadTourReportPdf;
     window.shareTourReport = shareTourReport;
     window.closeEndTourSuccessModal = closeEndTourSuccessModal;
+    window.closeAdminNoticeModal = closeAdminNoticeModal;
+    window.openRenameVehicleModal = openRenameVehicleModal;
+    window.closeRenameVehicleModal = closeRenameVehicleModal;
+    window.executeRenameVehicleSubmit = executeRenameVehicleSubmit;
+    window.showTeacherEvalSuccessModal = showTeacherEvalSuccessModal;
+    window.closeTeacherEvalSuccessModal = closeTeacherEvalSuccessModal;
+    window.showHdvBlockedEvalModal = showHdvBlockedEvalModal;
+    window.closeHdvBlockedEvalModal = closeHdvBlockedEvalModal;
+    window.onLicensePlateLookup = onLicensePlateLookup;
+    window.onDriverPhoneLookup = onDriverPhoneLookup;
+    window.onSeatTypeChangeForPresets = onSeatTypeChangeForPresets;
+    window.selectVehicleModelPreset = selectVehicleModelPreset;
+    window.updateMissingSpecIndicators = updateMissingSpecIndicators;
+    window.scrollToMissingVehicleSpec = scrollToMissingVehicleSpec;
+    window.syncQuickEvalHeader = syncQuickEvalHeader;
+    window.selectQlxRank = selectQlxRank;
+    window.syncQlxNotes = syncQlxNotes;
+    window.loadQlxInitialData = loadQlxInitialData;
+
+    document.addEventListener('DOMContentLoaded', () => {
+      const renameInput = document.getElementById('renameModalNewVehicleInput');
+      if (renameInput) {
+        renameInput.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            executeRenameVehicleSubmit();
+          } else if (e.key === 'Escape') {
+            e.preventDefault();
+            closeRenameVehicleModal();
+          }
+        });
+      }
+    });
 
 
     // Hàm đọc an toàn tham số URL (hỗ trợ cả web server, local file, hash URL)
@@ -8759,6 +10693,7 @@
       checkAndApplyHdvAuth();
       renderClassRows([]);
       loadActivePrograms();
+      loadQlxInitialData();
       initGpsWatcherOnce();
     });
 
@@ -8855,15 +10790,8 @@
             </button>
           </div>
 
-          <div class="grid grid-cols-2 gap-2 pt-1">
-            <button type="button" onclick="window.shareTeacherEvalViaZalo()"
-              class="bg-blue-500 hover:bg-blue-600 text-white font-bold py-2 rounded-lg text-xs shadow flex items-center justify-center gap-1 cursor-pointer">
-              <span>💬</span> Gửi qua Zalo
-            </button>
-            <button type="button" onclick="window.previewGeneratedTeacherEvalLink()"
-              class="bg-slate-700 hover:bg-slate-800 text-white font-bold py-2 rounded-lg text-xs shadow flex items-center justify-center gap-1 cursor-pointer">
-              <span>👁️</span> Mở xem thử
-            </button>
+          <div class="pt-1">
+            <p class="text-[11px] text-slate-500 italic">HDV sao chép link trên và gửi cho Giáo viên phụ trách mở trên máy của Giáo viên để hoàn thành đánh giá.</p>
           </div>
         </div>
       </div>
@@ -8891,9 +10819,14 @@
             <span id="hdvViewAuditDevice" class="text-[10px] text-emerald-700 font-medium block">Máy hoàn thành phiếu: -</span>
             <span id="hdvViewAuditTime" class="text-[10px] text-emerald-700 font-medium block">Xác nhận lúc: -</span>
           </div>
-          <button type="button" onclick="window.printTeacherEvaluationFromHdvModal()" class="bg-purple-600 hover:bg-purple-700 text-white font-bold px-3 py-1.5 rounded-lg text-xs shadow shrink-0 flex items-center gap-1 cursor-pointer">
-            <span>🖨️</span> In A4
-          </button>
+          <div class="flex items-center gap-1.5">
+            <a id="hdvViewPdfLink" href="#" target="_blank" class="hidden bg-rose-600 hover:bg-rose-700 text-white font-bold px-3 py-1.5 rounded-lg text-xs shadow shrink-0 flex items-center gap-1 cursor-pointer">
+              <span>📄</span> Mở PDF
+            </a>
+            <button type="button" onclick="window.printTeacherEvaluationFromHdvModal()" class="bg-purple-600 hover:bg-purple-700 text-white font-bold px-3 py-1.5 rounded-lg text-xs shadow shrink-0 flex items-center gap-1 cursor-pointer">
+              <span>🖨️</span> In A4
+            </button>
+          </div>
         </div>
 
         <!-- Phần I: Thông tin chung -->
@@ -8903,6 +10836,8 @@
           <p><strong>Địa điểm:</strong> <span id="hdvViewLocation">-</span></p>
           <p><strong>Thời gian:</strong> <span id="hdvViewDate">-</span></p>
           <p><strong>Đơn vị tổ chức:</strong> <span class="text-blue-900 font-semibold">Công ty cổ phần Viện Khoa Học An toàn và Trung tâm ABA</span></p>
+          <p class="pt-1 border-t border-dashed border-slate-200"><strong>Họ tên HDV:</strong> <span id="hdvViewHdvName" class="font-bold text-slate-800">-</span> - <strong>SĐT HDV:</strong> <span id="hdvViewHdvPhone" class="font-bold text-indigo-700">-</span></p>
+          <p class="pt-1 border-t border-dashed border-slate-200"><strong>Biển số xe:</strong> <span id="hdvViewLicensePlate" class="font-bold text-slate-800">-</span> - <strong>Tên lái xe:</strong> <span id="hdvViewDriverName" class="font-bold text-slate-800">-</span> - <strong>SĐT lái xe:</strong> <span id="hdvViewDriverPhone" class="font-bold text-indigo-700">-</span></p>
         </div>
 
         <!-- Phần II: Thông tin đoàn -->
@@ -9020,9 +10955,14 @@
             <span id="summaryEvalAuditDevice" class="text-[11px] text-emerald-800 font-semibold block">📱 Máy hoàn thành phiếu: -</span>
             <span id="summaryEvalAuditTime" class="text-[11px] text-emerald-800 font-medium block">⏰ Xác nhận lúc: -</span>
           </div>
-          <button type="button" onclick="window.printTeacherEvaluationFromSummaryModal()" class="bg-purple-600 hover:bg-purple-700 text-white font-bold px-3 py-1.5 rounded-lg text-xs shadow flex items-center gap-1 cursor-pointer">
-            <span>🖨️</span> In Phiếu (A4)
-          </button>
+          <div class="flex items-center gap-1.5">
+            <a id="summaryEvalPdfLink" href="#" target="_blank" class="hidden bg-rose-600 hover:bg-rose-700 text-white font-bold px-3 py-1.5 rounded-lg text-xs shadow flex items-center gap-1 cursor-pointer">
+              <span>📄</span> Mở PDF
+            </a>
+            <button type="button" onclick="window.printTeacherEvaluationFromSummaryModal()" class="bg-purple-600 hover:bg-purple-700 text-white font-bold px-3 py-1.5 rounded-lg text-xs shadow flex items-center gap-1 cursor-pointer">
+              <span>🖨️</span> In Phiếu (A4)
+            </button>
+          </div>
         </div>
 
         <!-- Phần I: Thông tin chung -->
@@ -9032,6 +10972,8 @@
           <p><strong>Địa điểm:</strong> <span id="summaryEvalLocation">-</span></p>
           <p><strong>Thời gian:</strong> <span id="summaryEvalDate">-</span></p>
           <p><strong>Đơn vị tổ chức:</strong> <span class="text-blue-900 font-semibold">Công ty cổ phần Viện Khoa Học An toàn và Trung tâm ABA</span></p>
+          <p class="pt-1 border-t border-dashed border-slate-200"><strong>Họ tên HDV:</strong> <span id="summaryEvalHdvName" class="font-bold text-slate-800">-</span> - <strong>SĐT HDV:</strong> <span id="summaryEvalHdvPhone" class="font-bold text-indigo-700">-</span></p>
+          <p class="pt-1 border-t border-dashed border-slate-200"><strong>Biển số xe:</strong> <span id="summaryEvalLicensePlate" class="font-bold text-slate-800">-</span> - <strong>Tên lái xe:</strong> <span id="summaryEvalDriverName" class="font-bold text-slate-800">-</span> - <strong>SĐT lái xe:</strong> <span id="summaryEvalDriverPhone" class="font-bold text-indigo-700">-</span></p>
         </div>
 
         <!-- Phần II: Thông tin đoàn -->
@@ -9116,6 +11058,297 @@
       </div>
       <div class="p-3 bg-slate-50 border-t border-slate-200 flex justify-end">
         <button type="button" onclick="window.closePrintTourEvaluationsSelectorModal()" class="bg-slate-700 hover:bg-slate-800 text-white font-bold py-2 px-4 rounded-xl text-xs cursor-pointer">Đóng</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==============================================================
+       MODAL 6: CỬA SỔ THÔNG BÁO TỪ ĐIỀU HÀNH TOUR (HIỆN ĐẠI, NỔI BẬT)
+       ============================================================== -->
+  <div id="adminNoticePopupModal" class="fixed inset-0 bg-slate-900/80 backdrop-blur-md z-50 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-md w-full shadow-2xl border border-amber-300 overflow-hidden animate-fade-in flex flex-col">
+      <!-- Header với hiệu ứng gradient ấm áp, nổi bật -->
+      <div class="bg-gradient-to-r from-amber-500 via-orange-500 to-rose-500 text-white p-5 flex items-center justify-between relative overflow-hidden shrink-0">
+        <div class="flex items-center gap-3 relative z-10">
+          <div class="w-12 h-12 rounded-2xl bg-white/20 backdrop-blur-sm border border-white/30 flex items-center justify-center text-2xl shadow-inner shrink-0">
+            📢
+          </div>
+          <div>
+            <span id="adminNoticeBadgeLabel" class="text-[10px] font-black uppercase tracking-widest bg-white/25 px-2 py-0.5 rounded-full inline-block mb-1">Tin Khẩn Cấp • Tour</span>
+            <h3 id="adminNoticeTitleLabel" class="text-base font-black leading-tight tracking-wide">THÔNG BÁO TỪ ĐIỀU HÀNH</h3>
+          </div>
+        </div>
+        <button type="button" onclick="window.closeAdminNoticeModal()" class="text-white/85 hover:text-white text-2xl font-bold leading-none cursor-pointer relative z-10 transition">&times;</button>
+        <div class="absolute -right-6 -bottom-6 w-24 h-24 bg-white/10 rounded-full blur-xl pointer-events-none"></div>
+      </div>
+
+      <!-- Nội dung thông báo -->
+      <div class="p-6 space-y-4">
+        <div class="bg-amber-50/80 border-2 border-amber-200 rounded-2xl p-4 shadow-inner">
+          <p class="text-[11px] font-bold text-amber-800 uppercase tracking-wider mb-2 flex items-center gap-1.5">
+            <span>⚡</span> Nội Dung Thông Điệp:
+          </p>
+          <div id="adminNoticePopupContent" class="text-sm sm:text-base font-bold text-slate-900 leading-relaxed whitespace-pre-wrap select-text">
+            <!-- Nội dung thông báo được chèn động -->
+          </div>
+        </div>
+
+        <div class="flex items-center justify-between text-[11px] text-slate-500 px-1 font-medium">
+          <span class="flex items-center gap-1">
+            <span>🕒</span> Nhận lúc: <span id="adminNoticePopupTime" class="font-bold text-slate-700">Vừa xong</span>
+          </span>
+          <span id="adminNoticeTargetLabel" class="text-amber-800 font-bold bg-amber-100 px-2 py-0.5 rounded-md text-[10px]">Toàn bộ HDV</span>
+        </div>
+      </div>
+
+      <!-- Footer với nút xác nhận nổi bật -->
+      <div class="p-4 bg-slate-50 border-t border-slate-100 shrink-0">
+        <button type="button" onclick="window.closeAdminNoticeModal()"
+          class="w-full bg-gradient-to-r from-amber-500 via-orange-500 to-rose-600 hover:from-amber-600 hover:to-rose-700 active:scale-[0.98] text-white font-black py-3.5 px-6 rounded-2xl text-xs sm:text-sm shadow-lg shadow-orange-500/25 transition flex items-center justify-center gap-2 cursor-pointer">
+          <span class="text-base">✓</span> ĐÃ HIỂU & NHẬN THÔNG BÁO
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==============================================================
+       MODAL 7: THÔNG BÁO HOÀN THÀNH PHIẾU CỦA GIÁO VIÊN (HIỆN ĐẠI, TRÂN TRỌNG)
+       ============================================================== -->
+  <div id="teacherEvalSuccessModal" class="fixed inset-0 bg-slate-900/80 backdrop-blur-md z-50 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-lg w-full shadow-2xl border border-emerald-300 overflow-hidden animate-fade-in flex flex-col">
+      <!-- Top celebration header -->
+      <div class="bg-gradient-to-br from-emerald-600 via-teal-600 to-cyan-700 text-white p-6 relative flex flex-col items-center justify-center text-center overflow-hidden shrink-0">
+        <div class="w-16 h-16 rounded-full bg-white/20 backdrop-blur-md border-2 border-white/40 flex items-center justify-center text-3xl shadow-xl mb-3 animate-pulse">
+          🎉
+        </div>
+        <span class="text-[11px] font-black uppercase tracking-widest bg-white/20 px-3 py-0.5 rounded-full mb-1">Xác Nhận Thành Công</span>
+        <h3 class="text-lg sm:text-xl font-black tracking-wide">CẢM ƠN THẦY / CÔ!</h3>
+        <p class="text-xs text-emerald-100 font-medium mt-1">Phiếu đánh giá chất lượng tour đã được lưu an toàn vào hệ thống</p>
+        <div class="absolute -right-8 -top-8 w-28 h-28 bg-white/10 rounded-full blur-xl pointer-events-none"></div>
+      </div>
+
+      <!-- Body: Letter of appreciation and summary -->
+      <div class="p-6 space-y-4">
+        <div class="bg-emerald-50/80 border-2 border-emerald-200 rounded-2xl p-4 text-left space-y-2">
+          <p class="text-xs sm:text-sm text-emerald-950 font-bold leading-relaxed">
+            Xin trân trọng cảm ơn <span id="teacherSuccessNameDisplay" class="text-indigo-900 underline decoration-indigo-300">Thầy/Cô</span> đã dành thời gian quý báu đánh giá và đồng hành cùng Ban tổ chức chương trình hôm nay!
+          </p>
+          <p class="text-xs text-slate-600 leading-relaxed">
+            Ý kiến đóng góp quý báu của Thầy/Cô là động lực lớn để Ban tổ chức không ngừng nâng cao chất lượng dịch vụ và chăm sóc học sinh chu đáo hơn.
+          </p>
+        </div>
+
+        <!-- Quick summary card -->
+        <div class="bg-slate-50 border border-slate-200 rounded-2xl p-4 text-xs space-y-2 text-left">
+          <div class="flex justify-between items-center text-slate-700">
+            <span class="text-slate-500 font-medium">Xe / Lớp:</span>
+            <span id="teacherSuccessVehicleDisplay" class="font-bold text-indigo-700">-</span>
+          </div>
+          <div class="flex justify-between items-center text-slate-700">
+            <span class="text-slate-500 font-medium">Họ tên Thầy/Cô:</span>
+            <span id="teacherSuccessTeacherDisplay" class="font-bold text-slate-800">-</span>
+          </div>
+          <div class="flex justify-between items-center text-slate-700">
+            <span class="text-slate-500 font-medium">Thời gian gửi phiếu:</span>
+            <span id="teacherSuccessTimeDisplay" class="font-medium text-slate-800">-</span>
+          </div>
+          <div class="flex justify-between items-center text-slate-700 pt-1 border-t border-slate-200">
+            <span class="text-slate-500 font-medium">Hồ sơ điện tử:</span>
+            <span class="inline-flex items-center gap-1 font-bold text-emerald-700 bg-emerald-100 px-2.5 py-0.5 rounded-full text-[11px]">
+              <span>✓</span> Đã lưu hệ thống & tạo bản PDF
+            </span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Footer Buttons -->
+      <div class="p-4 bg-slate-50 border-t border-slate-100 flex flex-col sm:flex-row gap-2 shrink-0">
+        <button type="button" onclick="window.closeTeacherEvalSuccessModal()"
+          class="w-full bg-gradient-to-r from-emerald-600 to-teal-700 hover:from-emerald-700 hover:to-teal-800 active:scale-[0.98] text-white font-extrabold py-3 px-6 rounded-2xl text-xs sm:text-sm shadow-lg shadow-emerald-600/25 transition flex items-center justify-center gap-1.5 cursor-pointer">
+          <span>✓</span> Đã hoàn tất (Đóng)
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==============================================================
+       MODAL 8: CẢNH BÁO HDV KHÔNG THỂ TỰ ĐIỀN PHIẾU ĐÁNH GIÁ
+       ============================================================== -->
+  <div id="hdvBlockedEvalModal" class="fixed inset-0 bg-slate-900/80 backdrop-blur-md z-50 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-md w-full shadow-2xl border border-rose-300 overflow-hidden animate-fade-in flex flex-col">
+      <div class="bg-gradient-to-r from-rose-600 to-amber-600 text-white p-5 flex items-center justify-between shrink-0">
+        <div class="flex items-center gap-3">
+          <div class="w-12 h-12 rounded-2xl bg-white/20 flex items-center justify-center text-2xl shadow-inner shrink-0">
+            ⚠️
+          </div>
+          <div>
+            <span class="text-[10px] font-black uppercase tracking-widest bg-white/25 px-2 py-0.5 rounded-full inline-block mb-1">Cảnh Báo Hệ Thống</span>
+            <h3 class="text-base font-black leading-tight">KHÔNG THỂ TỰ ĐIỀN PHIẾU</h3>
+          </div>
+        </div>
+        <button type="button" onclick="window.closeHdvBlockedEvalModal()" class="text-white/80 hover:text-white text-2xl font-bold leading-none cursor-pointer">&times;</button>
+      </div>
+
+      <div class="p-6 space-y-3.5 text-xs text-slate-700">
+        <div class="bg-rose-50 border border-rose-200 rounded-2xl p-4 text-rose-900 space-y-2 leading-relaxed">
+          <p class="font-bold text-sm">Thiết bị này được ghi nhận là máy của Hướng dẫn viên!</p>
+          <p>
+            Theo quy định chất lượng tour, <strong>Hướng dẫn viên không thể tự điền hoặc tự gửi Phiếu đánh giá chất lượng chương trình</strong>.
+          </p>
+        </div>
+        <p class="text-slate-600 leading-relaxed italic">
+          👉 Vui lòng sử dụng tính năng <strong>"Tạo & Gửi link Phiếu đánh giá"</strong> trên máy HDV để gửi đường dẫn cho Thầy/Cô giáo viên phụ trách xe tự điền và xác nhận trên thiết bị của Thầy/Cô.
+        </p>
+      </div>
+
+      <div class="p-4 bg-slate-50 border-t border-slate-200 shrink-0">
+        <button type="button" onclick="window.closeHdvBlockedEvalModal()"
+          class="w-full bg-slate-800 hover:bg-slate-900 active:scale-[0.98] text-white font-bold py-3 px-6 rounded-2xl text-xs transition cursor-pointer">
+          Đã hiểu & Đóng
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==============================================================
+       MODAL 9: SỬA TÊN XE / LỚP Ở TAB TỔNG HỢP (HIỆN ĐẠI, THÂN THIỆN)
+       ============================================================== -->
+  <div id="renameVehicleModal" class="fixed inset-0 bg-slate-900/80 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-md w-full shadow-2xl border border-slate-200 overflow-hidden animate-fade-in flex flex-col">
+      <!-- Header -->
+      <div class="bg-gradient-to-r from-blue-700 via-indigo-700 to-purple-800 text-white px-5 py-4 flex items-center justify-between shrink-0">
+        <div class="flex items-center gap-2.5">
+          <div class="w-10 h-10 rounded-2xl bg-white/20 flex items-center justify-center text-lg shadow-inner">
+            ✏️
+          </div>
+          <div>
+            <h3 class="text-sm font-black uppercase tracking-wide">Đổi Tên Xe / Lớp</h3>
+            <p class="text-[11px] text-blue-100 font-medium">Cập nhật tên định danh xe trên hệ thống</p>
+          </div>
+        </div>
+        <button type="button" onclick="window.closeRenameVehicleModal()" class="text-white/80 hover:text-white text-2xl font-bold leading-none cursor-pointer transition">&times;</button>
+      </div>
+
+      <!-- Form Body -->
+      <div class="p-5 space-y-4 text-xs">
+        <input type="hidden" id="renameModalProgramId" value="" />
+        <input type="hidden" id="renameModalOldVehicleName" value="" />
+
+        <div class="bg-slate-50 border border-slate-200 rounded-2xl p-3.5 space-y-1">
+          <span class="text-[11px] text-slate-500 font-semibold block">Tên xe / lớp hiện tại:</span>
+          <span id="renameModalCurrentNameDisplay" class="text-sm font-black text-blue-900 block">-</span>
+        </div>
+
+        <div class="space-y-1.5">
+          <label for="renameModalNewVehicleInput" class="block font-bold text-slate-800">
+            Nhập tên xe / lớp mới: <span class="text-rose-500">*</span>
+          </label>
+          <input type="text" id="renameModalNewVehicleInput"
+            placeholder="VD: Xe 01, Lớp 9A1..."
+            class="w-full bg-white border-2 border-indigo-400 focus:border-indigo-600 rounded-xl px-3.5 py-2.5 text-sm font-bold text-slate-900 focus:outline-hidden focus:ring-2 focus:ring-indigo-300 transition" />
+          <p class="text-[11px] text-slate-500 leading-relaxed italic">
+            * Hệ thống tự động chuẩn hóa định dạng (VD: gõ "1" hoặc "Xe 1" đều hợp lệ).
+          </p>
+        </div>
+
+        <div class="bg-blue-50 border border-blue-200 rounded-xl p-3 text-[11px] text-blue-900 space-y-1 leading-relaxed">
+          <p class="font-bold flex items-center gap-1">
+            <span>ℹ️</span> Đồng bộ dữ liệu tự động:
+          </p>
+          <p class="text-slate-600">
+            Tên mới sẽ được cập nhật đồng loạt trong Danh sách học sinh gốc, Bảng điểm danh, Báo cáo điều hành và Phiếu đánh giá của xe này.
+          </p>
+        </div>
+      </div>
+
+      <!-- Footer Buttons -->
+      <div class="p-4 bg-slate-50 border-t border-slate-200 flex items-center justify-end gap-2.5 shrink-0">
+        <button type="button" onclick="window.closeRenameVehicleModal()"
+          class="bg-slate-200 hover:bg-slate-300 active:scale-95 text-slate-700 font-bold py-2.5 px-4 rounded-xl text-xs transition cursor-pointer">
+          ✕ Hủy bỏ
+        </button>
+        <button type="button" id="btnSubmitRenameVehicle" onclick="window.executeRenameVehicleSubmit()"
+          class="bg-gradient-to-r from-blue-600 to-indigo-700 hover:from-blue-700 hover:to-indigo-800 active:scale-95 text-white font-black py-2.5 px-6 rounded-xl text-xs shadow-md shadow-indigo-600/30 transition flex items-center gap-1.5 cursor-pointer">
+          <span>✓</span> Cập nhật
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==============================================================
+       MODAL 10: ĐỔI XE CHO HƯỚNG DẪN VIÊN (YÊU CẦU SĐT ĐIỀU HÀNH TOUR 1)
+       ============================================================== -->
+  <div id="changeVehicleHdvModal" class="fixed inset-0 bg-slate-900/80 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-md w-full shadow-2xl overflow-hidden border border-slate-200 animate-fade-in flex flex-col">
+      <!-- Header -->
+      <div class="bg-gradient-to-r from-amber-500 via-orange-500 to-amber-600 text-white px-5 py-4 flex items-center justify-between shrink-0 shadow-md">
+        <div class="flex items-center gap-2.5">
+          <div class="w-10 h-10 rounded-2xl bg-white/20 backdrop-blur-md flex items-center justify-center text-lg shadow-inner">
+            🔄
+          </div>
+          <div>
+            <h3 class="text-sm font-black uppercase tracking-wider">Đổi Xe / Lớp Phụ Trách</h3>
+            <p class="text-[11px] text-amber-100 font-medium">Bảo mật phân công hướng dẫn viên</p>
+          </div>
+        </div>
+        <button type="button" onclick="window.closeChangeVehicleModal()" class="w-8 h-8 rounded-full bg-black/10 hover:bg-black/20 text-white flex items-center justify-center text-xl font-bold cursor-pointer transition">
+          &times;
+        </button>
+      </div>
+
+      <!-- Body -->
+      <div class="p-5 space-y-4 text-xs text-slate-700">
+        <!-- Thông tin xe hiện tại -->
+        <div class="bg-amber-50/80 border border-amber-200 rounded-2xl p-3.5 space-y-1.5">
+          <div class="flex items-center justify-between text-[11px]">
+            <span class="text-slate-500 font-medium">Chương trình:</span>
+            <span id="changeVehProgName" class="font-bold text-slate-800 text-right truncate max-w-[200px]">-</span>
+          </div>
+          <div class="flex items-center justify-between text-xs">
+            <span class="text-slate-500 font-medium">Xe hiện tại đang chọn:</span>
+            <span id="changeVehCurrentName" class="font-black text-amber-950 bg-amber-200/90 px-2.5 py-0.5 rounded-lg">-</span>
+          </div>
+        </div>
+
+        <div class="space-y-1.5">
+          <label class="block font-bold text-slate-800 text-xs">
+            Mã xác nhận đổi xe <span class="text-rose-500">*</span>:
+          </label>
+          <p class="text-[11px] text-slate-500 leading-relaxed">
+            Để tránh việc đổi nhầm xe làm sai lệch dữ liệu, vui lòng nhập <strong>Số điện thoại của Điều hành tour 1</strong> phụ trách chương trình này để xác nhận:
+          </p>
+          
+          <div class="relative mt-2">
+            <input type="tel" id="changeVehiclePasscodeInput"
+              placeholder="Nhập số điện thoại Điều hành tour 1..."
+              onkeydown="if(event.key==='Enter') window.confirmHdvChangeVehicle()"
+              class="w-full bg-slate-50 focus:bg-white border-2 border-slate-300 focus:border-amber-500 rounded-xl px-3.5 py-3 text-sm font-bold text-slate-900 tracking-wider outline-none transition placeholder-slate-400" />
+          </div>
+          <div id="changeVehErrorMsg" class="hidden text-[11px] text-rose-600 font-bold flex items-center gap-1 pt-1">
+            <span>⚠️</span> <span id="changeVehErrorText">Số điện thoại không đúng!</span>
+          </div>
+        </div>
+
+        <!-- Hint về Điều hành tour 1 -->
+        <div class="bg-slate-50 border border-slate-200 rounded-xl p-2.5 text-[11px] text-slate-600 flex items-center gap-2">
+          <span class="text-base">👔</span>
+          <div>
+            <span>Điều hành tour 1: </span>
+            <strong id="changeVehCoordinatorHint" class="text-slate-900">-</strong>
+          </div>
+        </div>
+      </div>
+
+      <!-- Footer Buttons -->
+      <div class="px-5 py-3.5 bg-slate-50 border-t border-slate-200 flex items-center justify-end gap-2.5 shrink-0">
+        <button type="button" onclick="window.closeChangeVehicleModal()"
+          class="px-4 py-2.5 bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 font-bold text-xs rounded-xl transition cursor-pointer">
+          Hủy bỏ
+        </button>
+        <button type="button" onclick="window.confirmHdvChangeVehicle()" id="btnConfirmChangeVehicle"
+          class="px-5 py-2.5 bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-600 hover:to-orange-700 text-white font-extrabold text-xs rounded-xl shadow-md transition-all active:scale-95 flex items-center gap-1.5 cursor-pointer">
+          <span>✓</span> Xác nhận đổi xe
+        </button>
       </div>
     </div>
   </div>

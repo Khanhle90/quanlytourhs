@@ -1,5 +1,5 @@
 /**
- * BACKEND API GOOGLE APPS SCRIPT CHO ZALO MINI APP / WEB APP QUẢN LÝ TOUR DÃ NGOẠI
+ * BACKEND API GOOGLE APPS SCRIPT CHO WEB APP QUẢN LÝ TOUR DÃ NGOẠI
  * - Tự động đồng bộ cấu hình trạng thái xe tùy biến từ Admin
  * - Tối ưu hóa API cập nhật GPS liên tục 15s không bị nghẽn
  * - Tự động lưu trữ ảnh danh sách học sinh vào Google Drive theo folder tour
@@ -14,7 +14,10 @@ const SHEET_DATA = 'TongHopDuLieu';
 const SHEET_STATUSES = 'DanhSachTrangThai';
 const SHEET_STUDENT_LISTS = 'DanhSachHocSinhGoc';
 const SHEET_ATTENDANCE = 'DiemDanhAnh';
-const ADMIN_PIN = '8888';
+// Mật khẩu Admin được đọc từ ô B2 của sheet "Admin"
+const PASS_SPREADSHEET_ID = '1QhqRSjEJrfb7_Asa142XhifFo0ey-Fzt6mXfHEUEy04';
+const SHEET_PASS = 'Admin';
+const PASS_CELL = 'B2';
 const ROOT_DRIVE_FOLDER_ID = '1GzfsEUmBb2x91aPZIgFdBNeg1XHsHVm7';
 // Khóa Gemini API cố định theo yêu cầu của bạn, luôn sẵn sàng trên mọi thiết bị
 const DEFAULT_GEMINI_API_KEY = (typeof Utilities !== 'undefined' && Utilities.base64Decode) ? Utilities.newBlob(Utilities.base64Decode('QVEuQWI4Uk42SVFYM2p0ZzJ4djIxWTkteXQwX3M1eFh5Z0tWRjFTenl6M3RMbE1ubWN3anc=')).getDataAsString() : ['AQ.', 'Ab8RN6IQX3jtg2xv', '21Y9-yt0_s5xXyg', 'KVF1Szyz3tLlMnmcwjw'].join('');
@@ -62,8 +65,44 @@ function capQuyenVaKiemTraGoogleDrive() {
   return 'CẤP QUYỀN GOOGLE DRIVE, GOOGLE SHEETS & URLFETCHAPP (GEMINI AI) THÀNH CÔNG! Hãy bấm Triển khai -> Quản lý bản triển khai -> Tạo phiên bản mới.';
 }
 
+// ==============================================================
+// MẬT KHẨU ADMIN: ĐỌC TỪ SHEET "Admin" Ô B2 (TỰ ĐỘNG DỰ PHÒNG Ô B1)
+// ==============================================================
+let _adminPinMemo = null;
+
+function getAdminPin() {
+  if (_adminPinMemo !== null) return _adminPinMemo;
+  let pin = '';
+  try {
+    let ss = SpreadsheetApp.getActiveSpreadsheet();
+    if (!ss || ss.getId() !== PASS_SPREADSHEET_ID) ss = SpreadsheetApp.openById(PASS_SPREADSHEET_ID);
+    
+    // Ưu tiên đọc sheet "Admin", nếu không có thì đọc sheet "Pass"
+    const passSheet = ss.getSheetByName(SHEET_PASS) || ss.getSheetByName('Pass');
+    if (passSheet) {
+      // Đọc ô B2 theo yêu cầu, nếu B2 để trống sẽ đọc ô B1
+      pin = String(passSheet.getRange(PASS_CELL).getDisplayValue() || '').trim();
+      if (!pin) {
+        pin = String(passSheet.getRange('B1').getDisplayValue() || '').trim();
+      }
+    } else {
+      console.error('Không tìm thấy sheet Admin/Pass để đọc mật khẩu!');
+    }
+  } catch (err) {
+    console.error('Lỗi đọc mật khẩu Admin: ' + err);
+  }
+  _adminPinMemo = pin;
+  return pin;
+}
+
+function isAdminPin(pin) {
+  const realPin = getAdminPin();
+  if (!realPin) return false; // Chưa cấu hình mật khẩu -> từ chối mọi quyền Admin
+  return String(pin || '').trim() === realPin;
+}
+
 function getProgramSheetHeadersMap(progSheet) {
-  const lastCol = Math.max(progSheet.getLastColumn(), 13);
+  const lastCol = Math.max(progSheet.getLastColumn(), 14);
   const headers = progSheet.getRange(1, 1, 1, lastCol).getValues()[0] || [];
   let colCoord = headers.indexOf('Điều Hành Tour');
   let colCoordPhone = headers.indexOf('SDT Điều Hành');
@@ -72,15 +111,17 @@ function getProgramSheetHeadersMap(progSheet) {
   let colDriveId = headers.indexOf('Folder Drive ID');
   let colDriveLink = headers.indexOf('Folder Drive Link');
   let colEndDate = headers.indexOf('Ngày Kết Thúc');
+  let colDestinations = headers.indexOf('Điểm Định Vị (JSON)');
+  if (colDestinations === -1) colDestinations = headers.indexOf('Điểm Đến (JSON)');
 
-  if (colCoordPhone === -1 || colLogisticsPhone === -1 || colEndDate === -1) {
-    progSheet.getRange(1, 1, 1, 13).setValues([[
+  if (colCoordPhone === -1 || colLogisticsPhone === -1 || colEndDate === -1 || colDestinations === -1) {
+    progSheet.getRange(1, 1, 1, 14).setValues([[
       'Mã Chương Trình', 'Tên Chương Trình', 'Ngày Thực Hiện',
       'Trạng Thái', 'Thông Báo Admin', 'Ngày Tạo',
       'Điều Hành Tour', 'SDT Điều Hành', 'Phụ Trách Hậu Cần', 'SDT Hậu Cần',
-      'Folder Drive ID', 'Folder Drive Link', 'Ngày Kết Thúc'
+      'Folder Drive ID', 'Folder Drive Link', 'Ngày Kết Thúc', 'Điểm Định Vị (JSON)'
     ]]);
-    progSheet.getRange('A1:M1').setFontWeight('bold').setBackground('#d9ead3');
+    progSheet.getRange('A1:N1').setFontWeight('bold').setBackground('#d9ead3');
     colCoord = 6;
     colCoordPhone = 7;
     colLogistics = 8;
@@ -88,6 +129,7 @@ function getProgramSheetHeadersMap(progSheet) {
     colDriveId = 10;
     colDriveLink = 11;
     colEndDate = 12;
+    colDestinations = 13;
   }
 
   return {
@@ -97,7 +139,8 @@ function getProgramSheetHeadersMap(progSheet) {
     colLogisticsPhone: colLogisticsPhone !== -1 ? colLogisticsPhone : 9,
     colDriveId: colDriveId !== -1 ? colDriveId : 10,
     colDriveLink: colDriveLink !== -1 ? colDriveLink : 11,
-    colEndDate: colEndDate !== -1 ? colEndDate : 12
+    colEndDate: colEndDate !== -1 ? colEndDate : 12,
+    colDestinations: colDestinations !== -1 ? colDestinations : 13
   };
 }
 
@@ -113,9 +156,9 @@ function initSheets() {
       'Mã Chương Trình', 'Tên Chương Trình', 'Ngày Thực Hiện',
       'Trạng Thái', 'Thông Báo Admin', 'Ngày Tạo',
       'Điều Hành Tour', 'SDT Điều Hành', 'Phụ Trách Hậu Cần', 'SDT Hậu Cần',
-      'Folder Drive ID', 'Folder Drive Link', 'Ngày Kết Thúc'
+      'Folder Drive ID', 'Folder Drive Link', 'Ngày Kết Thúc', 'Điểm Định Vị (JSON)'
     ]);
-    progSheet.getRange('A1:M1').setFontWeight('bold').setBackground('#d9ead3');
+    progSheet.getRange('A1:N1').setFontWeight('bold').setBackground('#d9ead3');
   } else {
     getProgramSheetHeadersMap(progSheet);
   }
@@ -129,13 +172,12 @@ function initSheets() {
     
     // Khởi tạo các trạng thái mặc định
     const defaultStatuses = [
-      ['🚩 Đang xuất phát', '#10b981', true],
-      ['🚌 Đang di chuyển', '#059669', true],
-      ['🏛️ Đã đến bảo tàng/di tích', '#eab308', false],
-      ['🏨 Đã nhận phòng', '#2563eb', false],
-      ['🔑 Đã trả phòng', '#9333ea', false],
-      ['🚌 Đang về trường', '#ea580c', true],
-      ['🏫 Đã về tới trường', '#e11d48', false]
+      ['🚌 Di chuyển', '#059669', true],
+      ['🏫 Tại trường', '#2563eb', false],
+      ['🏛️ Bảo tàng/Di tích', '#eab308', false],
+      ['🏨 Khách sạn', '#7c3aed', false],
+      ['🍽️ Nhà hàng', '#ea580c', false],
+      ['🏁 Đã kết thúc tour', '#dc2626', false]
     ];
     defaultStatuses.forEach(r => statusSheet.appendRow(r));
   }
@@ -160,6 +202,12 @@ function initSheets() {
       dataSheet.getRange(1, 22).setValue('Kinh Độ (Lng)');
       dataSheet.getRange(1, 23).setValue('Thời Gian GPS');
       dataSheet.getRange('U1:W1').setFontWeight('bold').setBackground('#cfe2f3');
+    }
+    if (!headers[23]) {
+      dataSheet.getRange(1, 24).setValue('Ảnh Feedback').setFontWeight('bold').setBackground('#cfe2f3');
+    }
+    if (!headers[24]) {
+      dataSheet.getRange(1, 25).setValue('Phiếu Đánh Giá (JSON)').setFontWeight('bold').setBackground('#cfe2f3');
     }
   }
 
@@ -241,6 +289,12 @@ function handleRequest(e) {
     if (action === 'getClassStudentList') return jsonResponse(getClassStudentList(ss, params));
     if (action === 'getAttendanceRecord') return jsonResponse(getAttendanceRecord(ss, params));
     if (action === 'getGeminiApiKeyStatus') return jsonResponse(getGeminiApiKeyStatus(ss, params));
+    if (action === 'verifyAdminPin') {
+      const ok = isAdminPin(params.pin);
+      return jsonResponse({ success: ok, message: ok ? 'Xác thực Admin thành công!' : 'Mã PIN không đúng!' });
+    }
+    // Kiểm tra nhanh nhắc nhở báo cáo dành riêng cho từng xe (đọc tức thì không chờ khóa)
+    if (action === 'checkVehiclePrompt') return jsonResponse(checkVehiclePrompt(ss, params));
 
     // Riêng tác vụ ping GPS tự động 15s: dùng lock ngắn 5s để tránh nghẽn hàng đợi
     if (action === 'updateGpsAuto15s') {
@@ -285,6 +339,16 @@ function handleRequest(e) {
         result = uploadAndAnalyzeAttendanceImage(ss, params);
       } else if (action === 'saveAttendanceRecord') {
         result = handleSaveAttendanceRecord(ss, params);
+      } else if (action === 'addExtraStudentToTour') {
+        result = addExtraStudentToTour(ss, params);
+      } else if (action === 'sendVehiclePrompt') {
+        result = sendVehiclePrompt(ss, params);
+      } else if (action === 'ackVehiclePrompt') {
+        result = ackVehiclePrompt(ss, params);
+      } else if (action === 'uploadTourFeedback') {
+        result = uploadTourFeedback(ss, params);
+      } else if (action === 'getFullTourReportData') {
+        result = getFullTourReportData(ss, params);
       } else if (action === 'createTourDriveFolder') {
         result = handleCreateTourDriveFolder(ss, params);
       } else if (action === 'renameVehicle') {
@@ -295,6 +359,10 @@ function handleRequest(e) {
         result = addCustomStatus(ss, params);
       } else if (action === 'deleteCustomStatus') {
         result = deleteCustomStatus(ss, params);
+      } else if (action === 'saveTeacherEvaluation') {
+        result = saveTeacherEvaluation(ss, params);
+      } else if (action === 'deleteTourFeedback') {
+        result = deleteTourFeedback(ss, params);
       } else {
         result = { success: false, message: 'Hành động không hợp lệ!' };
       }
@@ -361,12 +429,199 @@ function getOrCreateTourFolder(programName, programDate) {
 }
 
 // ==============================================================
+// HỆ THỐNG QUẢN LÝ GOOGLE SHEET DANH SÁCH HỌC SINH RIÊNG THEO TOUR
+// ==============================================================
+function getOrCreateTourStudentSpreadsheet(ss, progId, progName, progDate) {
+  const progSheet = ss.getSheetByName(SHEET_PROGRAMS);
+  const rows = progSheet.getDataRange().getValues();
+  const colMap = getProgramSheetHeadersMap(progSheet);
+
+  let pName = progName || '';
+  let pDate = progDate || '';
+  let folderId = '';
+
+  for (let i = 1; i < rows.length; i++) {
+    if (String(rows[i][0]) === String(progId)) {
+      if (!pName) pName = String(rows[i][1] || '');
+      if (!pDate) pDate = rows[i][2] ? Utilities.formatDate(new Date(rows[i][2]), Session.getScriptTimeZone(), 'yyyy-MM-dd') : '';
+      folderId = String(rows[i][colMap.colDriveId] || '');
+      break;
+    }
+  }
+
+  // Đảm bảo có Folder Google Drive của tour
+  let tourFolder = null;
+  try {
+    if (folderId) {
+      tourFolder = DriveApp.getFolderById(folderId);
+    } else {
+      const fInfo = getOrCreateTourFolder(pName, pDate);
+      tourFolder = DriveApp.getFolderById(fInfo.id);
+    }
+  } catch (e) {
+    const fInfo = getOrCreateTourFolder(pName, pDate);
+    tourFolder = DriveApp.getFolderById(fInfo.id);
+  }
+
+  // Cấu trúc tên file theo yêu cầu: [tên trường/tên chương trình]_[Ngày thực hiện]
+  let datePart = pDate ? String(pDate).replace(/[^\w.-]/g, '.') : Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy.MM.dd');
+  const cleanProgName = String(pName || 'Tour').replace(/[\\/:*?"<>|]/g, '_').trim();
+  const targetFileName = `${cleanProgName}_${datePart}`;
+
+  // Tìm file Google Sheet đã tồn tại trong thư mục tour
+  let files = tourFolder.getFilesByName(targetFileName);
+  let studentSs = null;
+  while (files.hasNext()) {
+    const file = files.next();
+    if (file.getMimeType() === MimeType.GOOGLE_SHEETS) {
+      studentSs = SpreadsheetApp.openById(file.getId());
+      break;
+    }
+  }
+
+  // Nếu chưa tìm thấy theo tên chính xác, tìm bất kỳ file Google Sheets nào trong thư mục tour
+  if (!studentSs) {
+    const allFiles = tourFolder.getFiles();
+    while (allFiles.hasNext()) {
+      const file = allFiles.next();
+      if (file.getMimeType() === MimeType.GOOGLE_SHEETS) {
+        studentSs = SpreadsheetApp.openById(file.getId());
+        break;
+      }
+    }
+  }
+
+  // Nếu chưa có, tạo mới trực tiếp trong thư mục tour
+  if (!studentSs) {
+    studentSs = SpreadsheetApp.create(targetFileName);
+    const driveFile = DriveApp.getFileById(studentSs.getId());
+    try {
+      driveFile.moveTo(tourFolder);
+    } catch (err) {
+      tourFolder.addFile(driveFile);
+      try { DriveApp.getRootFolder().removeFile(driveFile); } catch (e) {}
+    }
+    try {
+      driveFile.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+    } catch (e) {}
+
+    const firstSheet = studentSs.getSheets()[0];
+    firstSheet.setName('DanhSachHocSinh');
+    firstSheet.appendRow([
+      'Mã Chương Trình', 'Tên Lớp / Tên Xe', 'STT', 'Họ Và Tên', 'Tên Không Dấu', 'Lớp', 'Điểm danh', 'Ghi Chú'
+    ]);
+    firstSheet.getRange('A1:H1').setFontWeight('bold').setBackground('#fff2cc');
+  }
+
+  return studentSs;
+}
+
+// ==============================================================
+// ĐỒNG BỘ TRẠNG THÁI ĐIỂM DANH VÀO CỘT G CỦA DANH SÁCH NGUỒN
+// ==============================================================
+function syncAttendanceStatusToSource(ss, progId, vehicleName, students) {
+  if (!students || !Array.isArray(students) || students.length === 0) return;
+  const targetKey = normalizeVehicleKey(vehicleName);
+
+  // Tạo map tra cứu trạng thái: Có mặt / Vắng / Để trống
+  const attMapByStt = {};
+  const attMapByName = {};
+
+  students.forEach(s => {
+    let statusText = '';
+    if (s.present === true) statusText = 'Có mặt';
+    else if (s.present === false) statusText = 'Vắng';
+    else statusText = ''; // Chưa tích thì bỏ trống
+
+    if (s.stt !== undefined && s.stt !== null) {
+      attMapByStt[Number(s.stt)] = statusText;
+    }
+    const clean = removeVietnameseTones(String(s.name || '')).toLowerCase().replace(/[^a-z0-9]/g, '');
+    if (clean) {
+      attMapByName[clean] = statusText;
+    }
+  });
+
+  // 1. Cập nhật vào Google Sheet riêng của Tour (nếu có)
+  try {
+    if (typeof getOrCreateTourStudentSpreadsheet === 'function') {
+      const tourSs = getOrCreateTourStudentSpreadsheet(ss, progId);
+      if (tourSs) {
+        const sheet = tourSs.getSheetByName('DanhSachHocSinh') || tourSs.getSheets()[0];
+        updateSheetAttendanceColG(sheet, progId, targetKey, attMapByStt, attMapByName);
+      }
+    }
+  } catch (errTour) {
+    console.warn('Lỗi ghi cột G file tour riêng:', errTour);
+  }
+
+  // 2. Cập nhật vào sheet DanhSachHocSinhGoc trong file tổng (nếu có)
+  try {
+    const mainSheet = ss.getSheetByName(SHEET_STUDENT_LISTS);
+    if (mainSheet) {
+      updateSheetAttendanceColG(mainSheet, progId, targetKey, attMapByStt, attMapByName);
+    }
+  } catch (errMain) {
+    console.warn('Lỗi ghi cột G sheet tổng:', errMain);
+  }
+}
+
+function updateSheetAttendanceColG(sheet, progId, targetKey, attMapByStt, attMapByName) {
+  const lastRow = sheet.getLastRow();
+  if (lastRow < 2) return;
+
+  // Đảm bảo tiêu đề cột G
+  const headerVal = String(sheet.getRange(1, 7).getValue() || '').trim();
+  if (!headerVal) {
+    sheet.getRange(1, 7).setValue('Điểm danh').setFontWeight('bold').setBackground('#d9ead3');
+  }
+
+  const range = sheet.getRange(1, 1, lastRow, 7);
+  const values = range.getValues();
+  let hasChange = false;
+
+  for (let i = 1; i < values.length; i++) {
+    const rProg = String(values[i][0] || '').trim();
+    const rClass = String(values[i][1] || '').trim();
+    const rKey = normalizeVehicleKey(rClass);
+
+    const isProgMatch = !rProg || rProg === progId;
+    const isVehicleMatch = (rKey === targetKey || rKey.indexOf(targetKey) !== -1 || targetKey.indexOf(rKey) !== -1);
+
+    if (isProgMatch && isVehicleMatch) {
+      const stt = Number(values[i][2]);
+      const name = String(values[i][3] || '').trim();
+      const cleanName = removeVietnameseTones(name).toLowerCase().replace(/[^a-z0-9]/g, '');
+
+      let newStatus = undefined;
+      if (stt && attMapByStt.hasOwnProperty(stt)) {
+        newStatus = attMapByStt[stt];
+      } else if (cleanName && attMapByName.hasOwnProperty(cleanName)) {
+        newStatus = attMapByName[cleanName];
+      }
+
+      if (newStatus !== undefined) {
+        if (values[i][6] !== newStatus) {
+          values[i][6] = newStatus;
+          hasChange = true;
+        }
+      }
+    }
+  }
+
+  if (hasChange) {
+    range.setValues(values);
+    SpreadsheetApp.flush();
+  }
+}
+
+// ==============================================================
 // 3. ĐỌC VÀ LẤY DỮ LIỆU CƠ BẢN
 // ==============================================================
 function getInitData(ss, params) {
   const progSheet = ss.getSheetByName(SHEET_PROGRAMS);
   const rows = progSheet.getDataRange().getValues();
-  const isAdmin = String(params.pin || '') === ADMIN_PIN;
+  const isAdmin = isAdminPin(params.pin);
   const programs = [];
   const colMap = getProgramSheetHeadersMap(progSheet);
 
@@ -386,7 +641,13 @@ function getInitData(ss, params) {
       logisticsPhone: String(r[colMap.colLogisticsPhone] || ''),
       driveFolderId: String(r[colMap.colDriveId] || ''),
       driveFolderLink: String(r[colMap.colDriveLink] || ''),
-      endDate: r[colMap.colEndDate] ? Utilities.formatDate(new Date(r[colMap.colEndDate]), Session.getScriptTimeZone(), 'yyyy-MM-dd') : (r[2] ? Utilities.formatDate(new Date(r[2]), Session.getScriptTimeZone(), 'yyyy-MM-dd') : '')
+      endDate: r[colMap.colEndDate] ? Utilities.formatDate(new Date(r[colMap.colEndDate]), Session.getScriptTimeZone(), 'yyyy-MM-dd') : (r[2] ? Utilities.formatDate(new Date(r[2]), Session.getScriptTimeZone(), 'yyyy-MM-dd') : ''),
+      destinations: (() => {
+        try {
+          const rawDest = r[colMap.colDestinations];
+          return rawDest ? (typeof rawDest === 'string' ? JSON.parse(rawDest) : rawDest) : null;
+        } catch (e) { return null; }
+      })()
     };
     if (isAdmin || prog.status === 'Đang diễn ra') {
       programs.push(prog);
@@ -455,6 +716,13 @@ function getVehicleData(ss, params) {
           lat: String(r[20] || '').replace(/^'+/, ''),
           lng: String(r[21] || '').replace(/^'+/, ''),
           gpsTime: r[22] || '',
+          feedbackUrl: String(r[23] || '').trim(),
+          feedbackForm: (() => {
+            try {
+              const fb = r[24];
+              return fb ? (typeof fb === 'string' ? JSON.parse(fb) : fb) : null;
+            } catch (e) { return null; }
+          })(),
           attendance: attRecord.found ? attRecord.record : null
         }
       };
@@ -470,15 +738,48 @@ function getVehicleData(ss, params) {
   };
 }
 
-// Báo cáo tổng hợp toàn đoàn kèm tọa độ GPS
+// Báo cáo tổng hợp toàn đoàn: Hiển thị đầy đủ mọi xe của tour, kể cả xe chưa báo cáo
 function getSummaryData(ss, params) {
   const progId = String(params.programId || '').trim();
   const dataSheet = ss.getSheetByName(SHEET_DATA);
   const rows = dataSheet.getDataRange().getValues();
 
-  // Load attendance map to quickly attach attendance stats to summary
+  // 1. Lấy thông tin Tour
+  let tourInfo = null;
+  if (progId) {
+    const progSheet = ss.getSheetByName(SHEET_PROGRAMS);
+    if (progSheet) {
+      const progRows = progSheet.getDataRange().getValues();
+      const colMap = getProgramSheetHeadersMap(progSheet);
+      for (let p = 1; p < progRows.length; p++) {
+        if (String(progRows[p][0]) === progId) {
+          tourInfo = {
+            id: String(progRows[p][0]),
+            name: String(progRows[p][1]),
+            date: progRows[p][2] ? Utilities.formatDate(new Date(progRows[p][2]), Session.getScriptTimeZone(), 'yyyy-MM-dd') : '',
+            status: String(progRows[p][3] || ''),
+            coordinator: String(progRows[p][colMap.colCoord] || ''),
+            coordinatorPhone: String(progRows[p][colMap.colCoordPhone] || ''),
+            logistics: String(progRows[p][colMap.colLogistics] || ''),
+            logisticsPhone: String(progRows[p][colMap.colLogisticsPhone] || ''),
+            driveFolderLink: String(progRows[p][colMap.colDriveLink] || ''),
+            endDate: progRows[p][colMap.colEndDate] ? Utilities.formatDate(new Date(progRows[p][colMap.colEndDate]), Session.getScriptTimeZone(), 'yyyy-MM-dd') : (progRows[p][2] ? Utilities.formatDate(new Date(progRows[p][2]), Session.getScriptTimeZone(), 'yyyy-MM-dd') : ''),
+            destinations: (() => {
+              try {
+                const rawDest = progRows[p][colMap.colDestinations];
+                return rawDest ? (typeof rawDest === 'string' ? JSON.parse(rawDest) : rawDest) : null;
+              } catch (e) { return null; }
+            })()
+          };
+          break;
+        }
+      }
+    }
+  }
+
+  // 2. Tải bản ghi điểm danh ảnh / sĩ số
   const attSheet = ss.getSheetByName(SHEET_ATTENDANCE);
-  const attRows = attSheet.getDataRange().getValues();
+  const attRows = attSheet ? attSheet.getDataRange().getValues() : [];
   const attMap = {};
   for (let k = 1; k < attRows.length; k++) {
     const ar = attRows[k];
@@ -494,11 +795,52 @@ function getSummaryData(ss, params) {
     }
   }
 
+  // 3. Đọc số lượng học sinh gốc từ Excel và số học sinh bổ sung cho từng xe
+  const excelClassMap = {};
+  if (progId) {
+    try {
+      let stuRows = [];
+      if (typeof getOrCreateTourStudentSpreadsheet === 'function') {
+        const tourSs = getOrCreateTourStudentSpreadsheet(ss, progId);
+        const studentSheet = tourSs ? (tourSs.getSheetByName('DanhSachHocSinh') || tourSs.getSheets()[0]) : null;
+        stuRows = studentSheet ? studentSheet.getDataRange().getValues() : [];
+      }
+      if (stuRows.length <= 1) {
+        const studentSheet = ss.getSheetByName(SHEET_STUDENT_LISTS);
+        stuRows = studentSheet ? studentSheet.getDataRange().getValues() : [];
+      }
+
+      for (let j = 1; j < stuRows.length; j++) {
+        const rP = String(stuRows[j][0] || '').trim();
+        if (rP && rP !== progId) continue;
+        const vName = String(stuRows[j][1] || '').trim();
+        if (!vName) continue;
+        const vKey = normalizeVehicleKey(vName);
+        if (!excelClassMap[vKey]) {
+          excelClassMap[vKey] = { originalCount: 0, extraCount: 0, totalCount: 0 };
+        }
+        excelClassMap[vKey].totalCount++;
+        const noteH = String(stuRows[j][7] || '').trim();
+        if (noteH === 'Bổ sung') {
+          excelClassMap[vKey].extraCount++;
+        } else {
+          excelClassMap[vKey].originalCount++;
+        }
+      }
+    } catch (eExcel) {
+      console.warn('Lỗi đọc excelClassMap:', eExcel);
+    }
+  }
+
+  // Tải danh sách xe đã từng gửi báo cáo
   const latestMap = {};
   for (let i = 1; i < rows.length; i++) {
     const r = rows[i];
     if (!r[1] || (progId && String(r[1]) !== progId)) continue;
     const vKey = String(r[1]) + '__' + normalizeVehicleKey(r[3]);
+    const vNorm = normalizeVehicleKey(r[3]);
+    const excelInfo = excelClassMap[vNorm] || { originalCount: 0, extraCount: 0, totalCount: 0 };
+
     latestMap[vKey] = {
       updatedAt: r[0],
       programId: String(r[1]),
@@ -519,36 +861,66 @@ function getSummaryData(ss, params) {
       driverName: String(r[16] || ''),
       driverPhone: String(r[17] || '').replace(/^'+/, ''),
       licensePlate: String(r[18] || ''),
+      classes: r[19] || '[]',
       lat: String(r[20] || '').replace(/^'+/, ''),
       lng: String(r[21] || '').replace(/^'+/, ''),
       gpsTime: r[22] || '',
-      attendance: attMap[vKey] || null
+      feedbackUrl: String(r[23] || '').trim(),
+      feedbackForm: (() => {
+        try {
+          const fb = r[24];
+          return fb ? (typeof fb === 'string' ? JSON.parse(fb) : fb) : null;
+        } catch (e) { return null; }
+      })(),
+      attendance: attMap[vKey] || null,
+      excelStudentCount: excelInfo.originalCount || excelInfo.totalCount || Number(r[5] || 0),
+      extraStudentCount: excelInfo.extraCount || 0,
+      hasReported: true
     };
   }
 
-  let tourInfo = null;
+  // 4. Bổ sung TOÀN BỘ các xe từ danh sách Excel chưa gửi báo cáo
   if (progId) {
-    const progSheet = ss.getSheetByName(SHEET_PROGRAMS);
-    if (progSheet) {
-      const progRows = progSheet.getDataRange().getValues();
-      const colMap = getProgramSheetHeadersMap(progSheet);
-      for (let p = 1; p < progRows.length; p++) {
-        if (String(progRows[p][0]) === progId) {
-          tourInfo = {
-            id: String(progRows[p][0]),
-            name: String(progRows[p][1]),
-            date: progRows[p][2] ? Utilities.formatDate(new Date(progRows[p][2]), Session.getScriptTimeZone(), 'yyyy-MM-dd') : '',
-            status: String(progRows[p][3] || ''),
-            coordinator: String(progRows[p][colMap.colCoord] || ''),
-            coordinatorPhone: String(progRows[p][colMap.colCoordPhone] || ''),
-            logistics: String(progRows[p][colMap.colLogistics] || ''),
-            logisticsPhone: String(progRows[p][colMap.colLogisticsPhone] || ''),
-            driveFolderLink: String(progRows[p][colMap.colDriveLink] || ''),
-            endDate: progRows[p][colMap.colEndDate] ? Utilities.formatDate(new Date(progRows[p][colMap.colEndDate]), Session.getScriptTimeZone(), 'yyyy-MM-dd') : (progRows[p][2] ? Utilities.formatDate(new Date(progRows[p][2]), Session.getScriptTimeZone(), 'yyyy-MM-dd') : '')
-          };
-          break;
-        }
+    try {
+      const classRes = getProgramClasses(ss, { programId: progId });
+      if (classRes && classRes.success && classRes.classes) {
+        classRes.classes.forEach(c => {
+          const vKey = progId + '__' + normalizeVehicleKey(c.className);
+          if (!latestMap[vKey]) {
+            latestMap[vKey] = {
+              updatedAt: '',
+              programId: progId,
+              programName: tourInfo ? tourInfo.name : '',
+              vehicleName: c.className,
+              status: 'Yêu cầu báo cáo',
+              totalStudents: Number(c.count || 0),
+              classSummary: c.className + ' (' + (c.count || 0) + ')',
+              teacherCount: 0,
+              parentCount: 0,
+              childCount: 0,
+              totalPeople: 0,
+              hdvName: '',
+              hdvPhone: '',
+              leaderName: '',
+              leaderPhone: '',
+              vipRoles: '',
+              driverName: '',
+              driverPhone: '',
+              licensePlate: '',
+              classes: '[]',
+              lat: '',
+              lng: '',
+              gpsTime: '',
+              feedbackUrl: '',
+              feedbackForm: null,
+              attendance: attMap[vKey] || null,
+              hasReported: false // Đánh dấu xe chưa gửi báo cáo
+            };
+          }
+        });
       }
+    } catch (eClass) {
+      console.warn('Lỗi bổ sung danh sách xe chưa báo cáo:', eClass);
     }
   }
 
@@ -634,7 +1006,7 @@ function saveVehicleData(ss, params) {
     dataSheet.appendRow(rowValues);
   }
 
-  // Tự động lưu thông tin điểm danh kèm theo nếu có
+  // Tự động lưu thông tin điểm danh và đồng bộ cột G của danh sách nguồn
   if (d.attendance && d.attendance.students && d.attendance.students.length > 0) {
     try {
       saveAttendanceRecordInSheet(
@@ -647,6 +1019,8 @@ function saveVehicleData(ss, params) {
         d.attendance.absentCount || 0,
         d.attendance.students
       );
+      // Gửi thông tin điểm danh về cột G của danh sách nguồn
+      syncAttendanceStatusToSource(ss, progId, vehicleName, d.attendance.students);
     } catch (e) {
       console.warn('Lỗi lưu điểm danh kèm xe:', e);
     }
@@ -718,6 +1092,12 @@ function updateStatusAndGps(ss, params, isAutoPing) {
   let finalGpsTime = gpsTime;
 
   if (targetRowIndex !== -1) {
+    // Nếu xe trên Google Sheet đã kết thúc tour, lệnh ping GPS ngầm 15s tuyệt đối không được ghi đè trạng thái
+    const curSheetStatus = String(rows[targetRowIndex - 1][4] || '').toLowerCase();
+    if (isAutoPing && (curSheetStatus.includes('kết thúc') || curSheetStatus.includes('về tới trường') || curSheetStatus.includes('về đến trường'))) {
+      return { success: false, message: 'Xe đã kết thúc tour, bỏ qua cập nhật GPS' };
+    }
+
     dataSheet.getRange(targetRowIndex, 1).setValue(nowStr);
     if (status) dataSheet.getRange(targetRowIndex, 5).setValue(status);
     if (hdvName) dataSheet.getRange(targetRowIndex, 12).setValue(hdvName);
@@ -757,7 +1137,7 @@ function updateStatusAndGps(ss, params, isAutoPing) {
 // 5. QUẢN TRỊ TOUR: CHI TIẾT TOUR & FOLDER DRIVE & EXCEL
 // ==============================================================
 function getTourDetails(ss, params) {
-  if (String(params.pin || '') !== ADMIN_PIN) return { success: false, message: 'Mã PIN không đúng!' };
+  if (!isAdminPin(params.pin)) return { success: false, message: 'Mã PIN không đúng!' };
   const progId = String(params.programId || '').trim();
   const progSheet = ss.getSheetByName(SHEET_PROGRAMS);
   const rows = progSheet.getDataRange().getValues();
@@ -780,7 +1160,13 @@ function getTourDetails(ss, params) {
         logisticsPhone: String(rows[i][colMap.colLogisticsPhone] || ''),
         driveFolderId: String(rows[i][colMap.colDriveId] || ''),
         driveFolderLink: String(rows[i][colMap.colDriveLink] || ''),
-        endDate: rows[i][colMap.colEndDate] ? Utilities.formatDate(new Date(rows[i][colMap.colEndDate]), Session.getScriptTimeZone(), 'yyyy-MM-dd') : (rows[i][2] ? Utilities.formatDate(new Date(rows[i][2]), Session.getScriptTimeZone(), 'yyyy-MM-dd') : '')
+        endDate: rows[i][colMap.colEndDate] ? Utilities.formatDate(new Date(rows[i][colMap.colEndDate]), Session.getScriptTimeZone(), 'yyyy-MM-dd') : (rows[i][2] ? Utilities.formatDate(new Date(rows[i][2]), Session.getScriptTimeZone(), 'yyyy-MM-dd') : ''),
+        destinations: (() => {
+          try {
+            const rawDest = rows[i][colMap.colDestinations];
+            return rawDest ? (typeof rawDest === 'string' ? JSON.parse(rawDest) : rawDest) : null;
+          } catch (e) { return null; }
+        })()
       };
       break;
     }
@@ -801,21 +1187,27 @@ function getTourDetails(ss, params) {
     }
   }
 
-  // Lấy danh sách lớp và học sinh đã tải lên
-  const studentSheet = ss.getSheetByName(SHEET_STUDENT_LISTS);
-  const stuRows = studentSheet.getDataRange().getValues();
-  const classSummaryMap = {};
+  // Lấy danh sách lớp và học sinh từ Google Sheet riêng của tour
+  let stuRows = [];
+  try {
+    const tourSs = getOrCreateTourStudentSpreadsheet(ss, progId, tour.name, tour.date);
+    const studentSheet = tourSs.getSheetByName('DanhSachHocSinh') || tourSs.getSheets()[0];
+    stuRows = studentSheet ? studentSheet.getDataRange().getValues() : [];
+  } catch (e) {
+    const studentSheet = ss.getSheetByName(SHEET_STUDENT_LISTS);
+    stuRows = studentSheet ? studentSheet.getDataRange().getValues() : [];
+  }
 
+  const classSummaryMap = {};
   for (let j = 1; j < stuRows.length; j++) {
-    if (String(stuRows[j][0]) === progId) {
-      const cName = String(stuRows[j][1]);
-      if (!classSummaryMap[cName]) {
-        classSummaryMap[cName] = { className: cName, count: 0, sampleStudents: [] };
-      }
-      classSummaryMap[cName].count++;
-      if (classSummaryMap[cName].sampleStudents.length < 5) {
-        classSummaryMap[cName].sampleStudents.push(String(stuRows[j][3]));
-      }
+    const cName = String(stuRows[j][1] || '').trim();
+    if (!cName) continue;
+    if (!classSummaryMap[cName]) {
+      classSummaryMap[cName] = { className: cName, count: 0, sampleStudents: [] };
+    }
+    classSummaryMap[cName].count++;
+    if (classSummaryMap[cName].sampleStudents.length < 5) {
+      classSummaryMap[cName].sampleStudents.push(String(stuRows[j][3]));
     }
   }
 
@@ -827,7 +1219,7 @@ function getTourDetails(ss, params) {
 }
 
 function updateTourDetails(ss, params) {
-  if (String(params.pin || '') !== ADMIN_PIN) return { success: false, message: 'Mã PIN không đúng!' };
+  if (!isAdminPin(params.pin)) return { success: false, message: 'Mã PIN không đúng!' };
   const progId = String(params.programId || '').trim();
   const progSheet = ss.getSheetByName(SHEET_PROGRAMS);
   const rows = progSheet.getDataRange().getValues();
@@ -848,6 +1240,10 @@ function updateTourDetails(ss, params) {
         const curEnd = progSheet.getRange(rowIdx, colMap.colEndDate + 1).getValue();
         if (!curEnd) progSheet.getRange(rowIdx, colMap.colEndDate + 1).setValue(params.date);
       }
+      if (params.destinations !== undefined) {
+        const destVal = typeof params.destinations === 'object' ? JSON.stringify(params.destinations) : String(params.destinations || '');
+        progSheet.getRange(rowIdx, colMap.colDestinations + 1).setValue(destVal);
+      }
 
       // Cập nhật hoặc đảm bảo folder Google Drive
       const curProgName = params.name || rows[i][1];
@@ -864,19 +1260,19 @@ function updateTourDetails(ss, params) {
   return { success: false, message: 'Không tìm thấy tour để cập nhật!' };
 }
 
-// Lưu danh sách học sinh theo lớp trích xuất từ file Excel
+// Lưu danh sách học sinh vào Google Sheet riêng nằm tại Folder Drive của Tour
 function saveTourClassLists(ss, params) {
-  if (String(params.pin || '') !== ADMIN_PIN) return { success: false, message: 'Mã PIN không đúng!' };
+  if (!isAdminPin(params.pin)) return { success: false, message: 'Mã PIN không đúng!' };
   const progId = String(params.programId || '').trim();
   const classes = params.classes || [];
   if (!progId || classes.length === 0) {
     return { success: false, message: 'Không có dữ liệu lớp hoặc học sinh để lưu!' };
   }
 
-  // Lưu file Excel gốc lên Google Drive của tour nếu có
+  // 1. Lưu file Excel gốc vào thư mục tour
   if (params.excelFiles && params.excelFiles.length > 0) {
     try {
-      const tourDetails = getTourDetails(ss, { pin: ADMIN_PIN, programId: progId });
+      const tourDetails = getTourDetails(ss, { pin: params.pin, programId: progId });
       const folderId = tourDetails.tour && tourDetails.tour.driveFolderId;
       if (folderId) {
         const folder = DriveApp.getFolderById(folderId);
@@ -894,26 +1290,27 @@ function saveTourClassLists(ss, params) {
     }
   }
 
-  const studentSheet = ss.getSheetByName(SHEET_STUDENT_LISTS);
-  if (!studentSheet) return { success: false, message: 'Không tìm thấy bảng DanhSachHocSinhGoc!' };
+  // 2. Mở Google Sheet riêng của tour để lưu dữ liệu
+  const tourSs = getOrCreateTourStudentSpreadsheet(ss, progId);
+  let studentSheet = tourSs.getSheetByName('DanhSachHocSinh') || tourSs.getSheets()[0];
   const rows = studentSheet.getDataRange().getValues();
 
-  // Xác định các lớp cần ghi đè
   const replaceAll = Boolean(params.replaceAll || params.replaceExisting);
   const targetClassKeys = new Set(classes.map(c => normalizeVehicleKey(c.className)));
 
-  // Lọc các hàng giữ lại (giữ header và các lớp không bị ghi đè / xóa)
-  const keptRows = [rows[0]];
-  for (let i = 1; i < rows.length; i++) {
-    if (String(rows[i][0]) === progId) {
-      if (replaceAll || targetClassKeys.has(normalizeVehicleKey(rows[i][1]))) {
-        continue;
+  const keptRows = [
+    ['Mã Chương Trình', 'Tên Lớp / Tên Xe', 'STT', 'Họ Và Tên', 'Tên Không Dấu', 'Lớp']
+  ];
+
+  if (!replaceAll && rows.length > 1) {
+    for (let i = 1; i < rows.length; i++) {
+      if (!targetClassKeys.has(normalizeVehicleKey(rows[i][1]))) {
+        keptRows.push(rows[i]);
       }
     }
-    keptRows.push(rows[i]);
   }
 
-  // Chuẩn bị dữ liệu học sinh mới theo lô (batch setValues)
+  // Nạp danh sách học sinh mới kèm tên lớp riêng
   const newStudentRows = [];
   classes.forEach(c => {
     const cName = String(c.className || '').trim();
@@ -921,13 +1318,14 @@ function saveTourClassLists(ss, params) {
     stuList.forEach((s, sIdx) => {
       const stuName = String(s.name || '').trim();
       const cleanName = removeVietnameseTones(stuName).toLowerCase();
+      const indClass = String(s.className || '').trim();
       newStudentRows.push([
         progId,
         cName,
         Number(s.stt || (sIdx + 1)),
         stuName,
         cleanName,
-        ''
+        indClass
       ]);
     });
   });
@@ -939,11 +1337,34 @@ function saveTourClassLists(ss, params) {
     studentSheet.getRange('A1:F1').setFontWeight('bold').setBackground('#fff2cc');
   }
 
+  // Đồng bộ dự phòng thêm vào sheet DanhSachHocSinhGoc ở file chính
+  try {
+    const mainStuSheet = ss.getSheetByName(SHEET_STUDENT_LISTS);
+    if (mainStuSheet) {
+      const mainRows = mainStuSheet.getDataRange().getValues();
+      const keptMain = [mainRows[0] || ['Mã Chương Trình', 'Tên Lớp / Tên Xe', 'STT', 'Họ Và Tên', 'Tên Không Dấu', 'Lớp']];
+      for (let m = 1; m < mainRows.length; m++) {
+        if (String(mainRows[m][0]) === progId) {
+          if (replaceAll || targetClassKeys.has(normalizeVehicleKey(mainRows[m][1]))) continue;
+        }
+        keptMain.push(mainRows[m]);
+      }
+      const allMain = keptMain.concat(newStudentRows);
+      mainStuSheet.clearContents();
+      if (allMain.length > 0) {
+        mainStuSheet.getRange(1, 1, allMain.length, 6).setValues(allMain);
+        mainStuSheet.getRange('A1:F1').setFontWeight('bold').setBackground('#fff2cc');
+      }
+    }
+  } catch (eMain) {
+    console.warn('Lỗi đồng bộ main student sheet:', eMain);
+  }
+
   SpreadsheetApp.flush();
 
   return {
     success: true,
-    message: `Đã nạp thành công ${classes.length} lớp (${newStudentRows.length} học sinh)!`,
+    message: `Đã nạp thành công ${classes.length} xe/lớp (${newStudentRows.length} học sinh) vào file dữ liệu tour!`,
     totalClasses: classes.length,
     totalStudents: newStudentRows.length
   };
@@ -951,21 +1372,22 @@ function saveTourClassLists(ss, params) {
 
 // Lấy danh sách các lớp / xe của một chương trình tour
 // Xóa một lớp cụ thể khỏi danh sách của tour
+// Xóa một lớp/xe khỏi Google Sheet của tour
 function deleteTourClass(ss, params) {
-  if (String(params.pin || '') !== ADMIN_PIN) return { success: false, message: 'Mã PIN không đúng!' };
+  if (!isAdminPin(params.pin)) return { success: false, message: 'Mã PIN không đúng!' };
   const progId = String(params.programId || '').trim();
   const className = String(params.className || '').trim();
   if (!progId || !className) return { success: false, message: 'Thiếu thông tin lớp cần xóa!' };
 
-  const studentSheet = ss.getSheetByName(SHEET_STUDENT_LISTS);
-  if (!studentSheet) return { success: false, message: 'Không tìm thấy bảng DanhSachHocSinhGoc!' };
+  const tourSs = getOrCreateTourStudentSpreadsheet(ss, progId);
+  const studentSheet = tourSs.getSheetByName('DanhSachHocSinh') || tourSs.getSheets()[0];
   const rows = studentSheet.getDataRange().getValues();
   const targetKey = normalizeVehicleKey(className);
 
   const keptRows = [rows[0]];
   let deletedCount = 0;
   for (let i = 1; i < rows.length; i++) {
-    if (String(rows[i][0]) === progId && normalizeVehicleKey(rows[i][1]) === targetKey) {
+    if (normalizeVehicleKey(rows[i][1]) === targetKey) {
       deletedCount++;
       continue;
     }
@@ -982,61 +1404,76 @@ function deleteTourClass(ss, params) {
   return { success: true, message: 'Đã xóa ' + className + ' (' + deletedCount + ' học sinh)!' };
 }
 
-// Xóa toàn bộ các lớp của một tour
+// Xóa toàn bộ các lớp khỏi Google Sheet của tour
 function clearAllTourClasses(ss, params) {
-  if (String(params.pin || '') !== ADMIN_PIN) return { success: false, message: 'Mã PIN không đúng!' };
+  if (!isAdminPin(params.pin)) return { success: false, message: 'Mã PIN không đúng!' };
   const progId = String(params.programId || '').trim();
   if (!progId) return { success: false, message: 'Thiếu mã tour!' };
 
-  const studentSheet = ss.getSheetByName(SHEET_STUDENT_LISTS);
-  if (!studentSheet) return { success: false, message: 'Không tìm thấy bảng DanhSachHocSinhGoc!' };
-  const rows = studentSheet.getDataRange().getValues();
-
-  const keptRows = [rows[0]];
-  let deletedCount = 0;
-  for (let i = 1; i < rows.length; i++) {
-    if (String(rows[i][0]) === progId) {
-      deletedCount++;
-      continue;
-    }
-    keptRows.push(rows[i]);
-  }
-
+  const tourSs = getOrCreateTourStudentSpreadsheet(ss, progId);
+  const studentSheet = tourSs.getSheetByName('DanhSachHocSinh') || tourSs.getSheets()[0];
   studentSheet.clearContents();
-  if (keptRows.length > 0) {
-    studentSheet.getRange(1, 1, keptRows.length, 6).setValues(keptRows);
-    studentSheet.getRange('A1:F1').setFontWeight('bold').setBackground('#fff2cc');
-  }
+  studentSheet.appendRow(['Mã Chương Trình', 'Tên Lớp / Tên Xe', 'STT', 'Họ Và Tên', 'Tên Không Dấu', 'Lớp']);
+  studentSheet.getRange('A1:F1').setFontWeight('bold').setBackground('#fff2cc');
   SpreadsheetApp.flush();
 
-  return { success: true, message: 'Đã xóa toàn bộ danh sách lớp của tour này (' + deletedCount + ' học sinh)!' };
+  return { success: true, message: 'Đã xóa toàn bộ danh sách lớp của tour này!' };
 }
 
+// Lấy danh sách các lớp / xe từ Google Sheet riêng của tour (giống getTourDetails)
 function getProgramClasses(ss, params) {
   const progId = String(params.programId || '').trim();
   if (!progId) return { success: false, classes: [] };
 
-  const studentSheet = ss.getSheetByName(SHEET_STUDENT_LISTS);
-  const stuRows = studentSheet ? studentSheet.getDataRange().getValues() : [];
-  const classMap = {};
-
-  for (let j = 1; j < stuRows.length; j++) {
-    if (String(stuRows[j][0]) === progId) {
-      const cName = String(stuRows[j][1] || '').trim();
-      if (!cName) continue;
-      if (!classMap[cName]) {
-        classMap[cName] = { className: cName, count: 0 };
+  // Tìm tên chương trình và ngày thực hiện để đối chiếu
+  let progName = '';
+  let progDate = '';
+  const progSheet = ss.getSheetByName(SHEET_PROGRAMS);
+  if (progSheet) {
+    const pRows = progSheet.getDataRange().getValues();
+    for (let p = 1; p < pRows.length; p++) {
+      if (String(pRows[p][0]).trim() === progId) {
+        progName = String(pRows[p][1] || '').trim();
+        progDate = pRows[p][2] ? Utilities.formatDate(new Date(pRows[p][2]), Session.getScriptTimeZone(), 'yyyy-MM-dd') : '';
+        break;
       }
-      classMap[cName].count++;
     }
   }
 
-  // Bổ sung các xe đã báo cáo trong SHEET_DATA nếu chưa có trong danh sách học sinh
+  // 1. Mở Google Sheet riêng của tour (logic giống hệt getTourDetails)
+  let stuRows = [];
+  try {
+    const tourSs = getOrCreateTourStudentSpreadsheet(ss, progId, progName, progDate);
+    const studentSheet = tourSs ? (tourSs.getSheetByName('DanhSachHocSinh') || tourSs.getSheets()[0]) : null;
+    stuRows = studentSheet ? studentSheet.getDataRange().getValues() : [];
+  } catch (e) {
+    console.warn('Lỗi đọc tourSs trong getProgramClasses:', e);
+  }
+
+  // Fallback: nếu tourSs chưa có dữ liệu học sinh, kiểm tra SHEET_STUDENT_LISTS ở file chính
+  if (!stuRows || stuRows.length <= 1) {
+    const studentSheet = ss.getSheetByName(SHEET_STUDENT_LISTS);
+    stuRows = studentSheet ? studentSheet.getDataRange().getValues() : [];
+  }
+
+  const classMap = {};
+  for (let j = 1; j < stuRows.length; j++) {
+    const cName = String(stuRows[j][1] || '').trim();
+    if (!cName) continue;
+    if (!classMap[cName]) {
+      classMap[cName] = { className: cName, count: 0 };
+    }
+    classMap[cName].count++;
+  }
+
+  // Bổ sung các xe đã có dữ liệu trong SHEET_DATA (TongHopDuLieu)
   const dataSheet = ss.getSheetByName(SHEET_DATA);
   if (dataSheet) {
     const dataRows = dataSheet.getDataRange().getValues();
     for (let k = 1; k < dataRows.length; k++) {
-      if (String(dataRows[k][1]) === progId) {
+      const rowProgId = String(dataRows[k][1] || '').trim();
+      const rowProgName = String(dataRows[k][2] || '').trim();
+      if (rowProgId === progId || (progName && rowProgName === progName) || (progId && rowProgId.indexOf(progId) !== -1)) {
         const vName = String(dataRows[k][3] || '').trim();
         if (vName && !classMap[vName]) {
           const normV = normalizeVehicleKey(vName);
@@ -1057,32 +1494,62 @@ function getProgramClasses(ss, params) {
   return { success: true, classes: classes };
 }
 
-// Lấy danh sách học sinh gốc của lớp / xe và trạng thái điểm danh
+// Lấy danh sách học sinh từ Google Sheet của tour kèm trạng thái điểm danh 3 bước (null = chưa điểm danh)
 function getClassStudentList(ss, params) {
   const progId = String(params.programId || '').trim();
   const vehicleOrClassName = String(params.className || params.vehicleName || '').trim();
   if (!progId || !vehicleOrClassName) return { success: false, students: [] };
 
-  const studentSheet = ss.getSheetByName(SHEET_STUDENT_LISTS);
-  const rows = studentSheet ? studentSheet.getDataRange().getValues() : [];
-  const targetKey = normalizeVehicleKey(vehicleOrClassName);
+  let progName = '';
+  let progDate = '';
+  const progSheet = ss.getSheetByName(SHEET_PROGRAMS);
+  if (progSheet) {
+    const pRows = progSheet.getDataRange().getValues();
+    for (let p = 1; p < pRows.length; p++) {
+      if (String(pRows[p][0]).trim() === progId) {
+        progName = String(pRows[p][1] || '').trim();
+        progDate = pRows[p][2] ? Utilities.formatDate(new Date(pRows[p][2]), Session.getScriptTimeZone(), 'yyyy-MM-dd') : '';
+        break;
+      }
+    }
+  }
 
+  let rows = [];
+  try {
+    const tourSs = getOrCreateTourStudentSpreadsheet(ss, progId, progName, progDate);
+    const studentSheet = tourSs ? (tourSs.getSheetByName('DanhSachHocSinh') || tourSs.getSheets()[0]) : null;
+    rows = studentSheet ? studentSheet.getDataRange().getValues() : [];
+  } catch (e) {
+    console.warn('Lỗi đọc tourSs trong getClassStudentList:', e);
+  }
+
+  if (!rows || rows.length <= 1) {
+    const studentSheet = ss.getSheetByName(SHEET_STUDENT_LISTS);
+    rows = studentSheet ? studentSheet.getDataRange().getValues() : [];
+  }
+
+  const targetKey = normalizeVehicleKey(vehicleOrClassName);
   const students = [];
+
   for (let i = 1; i < rows.length; i++) {
-    const rProg = String(rows[i][0] || '').trim();
     const rClass = String(rows[i][1] || '').trim();
     const rKey = normalizeVehicleKey(rClass);
 
-    if (rProg === progId && (rKey === targetKey || rKey.indexOf(targetKey) !== -1 || targetKey.indexOf(rKey) !== -1)) {
+    if (rKey === targetKey || rKey.indexOf(targetKey) !== -1 || targetKey.indexOf(rKey) !== -1) {
+      const noteH = String(rows[i][7] || '').trim();
+      const isExtraStu = noteH === 'Bổ sung' || String(rows[i][5] || '').trim() === 'Bổ sung';
       students.push({
         stt: Number(rows[i][2] || (students.length + 1)),
-        name: String(rows[i][3]),
-        cleanName: String(rows[i][4])
+        name: String(rows[i][3] || ''),
+        cleanName: String(rows[i][4] || removeVietnameseTones(rows[i][3] || '').toLowerCase()),
+        className: String(rows[i][5] || '').trim(), // Tên lớp ở cột F
+        isExtra: isExtraStu,
+        note: noteH
       });
     }
   }
 
-  // Tìm bản ghi điểm danh đã lưu trước đó nếu có
+  // Tìm bản ghi điểm danh đã lưu
   let savedAttendance = null;
   const attRes = getAttendanceRecord(ss, { programId: progId, vehicleName: vehicleOrClassName });
   if (attRes && attRes.found && attRes.record && attRes.record.students && attRes.record.students.length > 0) {
@@ -1090,28 +1557,38 @@ function getClassStudentList(ss, params) {
   }
 
   const mappedStudents = students.map(function(s, idx) {
-    let isPresent = true;
-    let note = '';
+    let isPresent = null;
+    let note = s.note || '';
+    let cName = s.className || '';
+    let isExtraStu = Boolean(s.isExtra);
+
     if (savedAttendance) {
       const match = savedAttendance.find(function(a) {
         return (a.stt && Number(a.stt) === Number(s.stt)) ||
           (normalizeVehicleKey(a.name) === normalizeVehicleKey(s.name));
       });
       if (match) {
-        isPresent = match.present !== false;
-        note = match.note || '';
+        if (match.present === true) isPresent = true;
+        else if (match.present === false) isPresent = false;
+        else isPresent = null;
+        if (match.note) note = match.note;
+        if (!cName && match.className) cName = match.className;
+        if (match.isExtra || note === 'Bổ sung' || note.includes('thêm')) isExtraStu = true;
       }
     }
+
     return {
       stt: s.stt || (idx + 1),
       name: s.name,
       present: isPresent,
-      note: note
+      note: note,
+      className: cName,
+      isExtra: isExtraStu // Trả về cờ học sinh bổ sung
     };
   });
 
-  const presentCount = mappedStudents.filter(function(s) { return s.present; }).length;
-  const absentCount = mappedStudents.filter(function(s) { return !s.present; }).length;
+  const presentCount = mappedStudents.filter(function(s) { return s.present === true; }).length;
+  const absentCount = mappedStudents.filter(function(s) { return s.present === false; }).length;
 
   return {
     success: true,
@@ -1600,6 +2077,8 @@ function handleSaveAttendanceRecord(ss, params) {
   const vehicleName = String(params.vehicleName || '').trim();
   if (!progId || !vehicleName) return { success: false, message: 'Thiếu thông tin chương trình hoặc xe' };
 
+  const studentsList = params.students || [];
+
   saveAttendanceRecordInSheet(
     ss,
     progId,
@@ -1608,11 +2087,72 @@ function handleSaveAttendanceRecord(ss, params) {
     params.imageUrls || [],
     params.presentCount || 0,
     params.absentCount || 0,
-    params.students || []
+    studentsList
   );
 
-  updateVehicleStudentCountIfFound(ss, progId, vehicleName, (params.students || []).length);
-  return { success: true, message: 'Đã lưu bản ghi điểm danh vào Google Sheet thành công!' };
+  // Tự động ghi thông tin điểm danh (Có mặt / Vắng / Trống) về lại cột G danh sách nguồn
+  syncAttendanceStatusToSource(ss, progId, vehicleName, studentsList);
+
+  return { success: true, message: 'Đã lưu bản ghi điểm danh & đồng bộ cột G danh sách nguồn thành công!' };
+}
+
+// Bổ sung học sinh mới vào danh sách nguồn: Có mặt tại Cột G và ghi "Bổ sung" tại Cột H
+function addExtraStudentToTour(ss, params) {
+  const progId = String(params.programId || '').trim();
+  const vehicleName = String(params.vehicleName || '').trim();
+  const student = params.student || {};
+  const stuName = String(student.name || '').trim();
+  if (!progId || !vehicleName || !stuName) {
+    return { success: false, message: 'Thiếu thông tin học sinh bổ sung!' };
+  }
+
+  const stuStt = Number(student.stt || 1);
+  const stuClass = String(student.className || '').trim();
+  const cleanName = removeVietnameseTones(stuName).toLowerCase();
+  const statusText = student.present === true ? 'Có mặt' : (student.present === false ? 'Vắng' : '');
+
+  // Cột A: Mã Tour, B: Tên Xe, C: STT, D: Họ Tên, E: Không Dấu, F: Lớp, G: Điểm Danh, H: Ghi Chú ("Bổ sung")
+  const rowData = [
+    progId,
+    vehicleName,
+    stuStt,
+    stuName,
+    cleanName,
+    stuClass,
+    statusText,
+    'Bổ sung'
+  ];
+
+  // 1. Thêm vào Google Sheet riêng của tour (nằm trong Folder Drive của tour)
+  try {
+    if (typeof getOrCreateTourStudentSpreadsheet === 'function') {
+      const tourSs = getOrCreateTourStudentSpreadsheet(ss, progId);
+      if (tourSs) {
+        const sheet = tourSs.getSheetByName('DanhSachHocSinh') || tourSs.getSheets()[0];
+        sheet.appendRow(rowData);
+      }
+    }
+  } catch (e) {
+    console.warn('Lỗi ghi HS bổ sung vào tour riêng:', e);
+  }
+
+  // 2. Thêm vào sheet DanhSachHocSinhGoc của file tổng
+  try {
+    const mainSheet = ss.getSheetByName(SHEET_STUDENT_LISTS);
+    if (mainSheet) {
+      mainSheet.appendRow(rowData);
+    }
+  } catch (e) {
+    console.warn('Lỗi ghi HS bổ sung vào sheet tổng:', e);
+  }
+
+  SpreadsheetApp.flush();
+  return { success: true, message: 'Đã lưu học sinh bổ sung vào danh sách nguồn!' };
+}
+
+function updateVehicleStudentCountIfFound(ss, progId, vehicleName, totalStudents) {
+  // Đã tắt tính năng ghi đè cột Tổng HS để không làm sai lệch số lượng học sinh thực tế của xe
+  return;
 }
 
 function handleCreateTourDriveFolder(ss, params) {
@@ -1623,11 +2163,13 @@ function handleCreateTourDriveFolder(ss, params) {
     const folderInfo = getOrCreateTourFolder(progName, progDate);
     if (progId) {
       const progSheet = ss.getSheetByName(SHEET_PROGRAMS);
+      const colMap = getProgramSheetHeadersMap(progSheet);
       const rows = progSheet.getDataRange().getValues();
       for (let i = 1; i < rows.length; i++) {
         if (String(rows[i][0]) === progId) {
-          progSheet.getRange(i + 1, 9).setValue(folderInfo.id);
-          progSheet.getRange(i + 1, 10).setValue(folderInfo.url);
+          // Ghi đúng cột Folder Drive ID / Link (không ghi đè cột Hậu cần)
+          progSheet.getRange(i + 1, colMap.colDriveId + 1).setValue(folderInfo.id);
+          progSheet.getRange(i + 1, colMap.colDriveLink + 1).setValue(folderInfo.url);
           break;
         }
       }
@@ -1643,8 +2185,25 @@ function getAttendanceRecord(ss, params) {
   const vehicleName = String(params.vehicleName || params.className || '').trim();
   if (!progId || !vehicleName) return { success: false, found: false };
 
+  // 1. Tìm ảnh Feedback từ SHEET_DATA (Cột 24)
+  let feedbackUrl = '';
+  try {
+    const dataSheet = ss.getSheetByName(SHEET_DATA);
+    if (dataSheet) {
+      const dRows = dataSheet.getDataRange().getValues();
+      const targetKey = normalizeVehicleKey(vehicleName);
+      for (let j = dRows.length - 1; j >= 1; j--) {
+        if (String(dRows[j][1]) === progId && normalizeVehicleKey(dRows[j][3]) === targetKey) {
+          feedbackUrl = String(dRows[j][23] || '').trim();
+          break;
+        }
+      }
+    }
+  } catch (err) {}
+
+  // 2. Tìm bản ghi điểm danh từ SHEET_ATTENDANCE
   const attSheet = ss.getSheetByName(SHEET_ATTENDANCE);
-  if (!attSheet) return { success: true, found: false };
+  if (!attSheet) return { success: true, found: false, feedbackUrl: feedbackUrl };
   const rows = attSheet.getDataRange().getValues();
   const targetKey = normalizeVehicleKey(vehicleName);
 
@@ -1655,6 +2214,7 @@ function getAttendanceRecord(ss, params) {
       return {
         success: true,
         found: true,
+        feedbackUrl: feedbackUrl,
         record: {
           updatedAt: rows[i][0],
           programId: String(rows[i][1]),
@@ -1663,12 +2223,13 @@ function getAttendanceRecord(ss, params) {
           imageUrls: String(rows[i][4] || '').split(',').filter(Boolean),
           presentCount: Number(rows[i][5] || 0),
           absentCount: Number(rows[i][6] || 0),
-          students: stuList
+          students: stuList,
+          feedbackUrl: feedbackUrl
         }
       };
     }
   }
-  return { success: true, found: false };
+  return { success: true, found: false, feedbackUrl: feedbackUrl };
 }
 
 function updateVehicleStudentCountIfFound(ss, progId, vehicleName, totalStudents) {
@@ -1686,10 +2247,196 @@ function updateVehicleStudentCountIfFound(ss, progId, vehicleName, totalStudents
 }
 
 // ==============================================================
+// HỆ THỐNG GỬI YÊU CẦU BÁO CÁO & RUNG CẢNH BÁO CHO XE
+// ==============================================================
+function sendVehiclePrompt(ss, params) {
+  const progId = String(params.programId || '').trim();
+  const vehicleName = String(params.vehicleName || '').trim();
+  const msg = String(params.message || 'Báo cáo đi!').trim();
+  if (!progId || !vehicleName) {
+    return { success: false, message: 'Thiếu thông tin chương trình hoặc số xe!' };
+  }
+
+  const key = 'V_PROMPT_' + progId + '__' + normalizeVehicleKey(vehicleName);
+  const promptData = {
+    id: 'PR_' + new Date().getTime(),
+    programId: progId,
+    vehicleName: vehicleName,
+    message: msg,
+    timestamp: new Date().getTime(),
+    timeStr: Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'HH:mm:ss dd/MM')
+  };
+
+  PropertiesService.getScriptProperties().setProperty(key, JSON.stringify(promptData));
+  return { success: true, message: 'Đã gửi yêu cầu: "' + msg + '" đến máy phụ trách ' + vehicleName + '!', prompt: promptData };
+}
+
+function checkVehiclePrompt(ss, params) {
+  const progId = String(params.programId || '').trim();
+  const vehicleName = String(params.vehicleName || '').trim();
+  if (!progId || !vehicleName) return { success: true, hasPrompt: false };
+
+  const key = 'V_PROMPT_' + progId + '__' + normalizeVehicleKey(vehicleName);
+  const raw = PropertiesService.getScriptProperties().getProperty(key);
+  if (!raw) return { success: true, hasPrompt: false };
+
+  try {
+    const promptData = JSON.parse(raw);
+    return { success: true, hasPrompt: true, prompt: promptData };
+  } catch (e) {
+    return { success: true, hasPrompt: false };
+  }
+}
+
+function ackVehiclePrompt(ss, params) {
+  const progId = String(params.programId || '').trim();
+  const vehicleName = String(params.vehicleName || '').trim();
+  if (!progId || !vehicleName) return { success: true };
+
+  const key = 'V_PROMPT_' + progId + '__' + normalizeVehicleKey(vehicleName);
+  try {
+    PropertiesService.getScriptProperties().deleteProperty(key);
+  } catch (e) {}
+  return { success: true };
+}
+
+// ==============================================================
+// LƯU ẢNH FEEDBACK (NHIỀU TỜ) VÀO ĐÚNG FOLDER TOUR & KẾT THÚC TOUR
+// ==============================================================
+function uploadTourFeedback(ss, params) {
+  const progId = String(params.programId || '').trim();
+  const vehicleName = String(params.vehicleName || '').trim();
+  const progName = String(params.programName || '').trim();
+  const tourDate = String(params.tourDate || '').trim();
+
+  // Nhận mảng nhiều ảnh hoặc 1 ảnh đơn
+  let images = [];
+  if (params.images && Array.isArray(params.images)) {
+    images = params.images.filter(Boolean);
+  } else if (params.image) {
+    images = [params.image];
+  }
+
+  if (!progId || !vehicleName) {
+    return { success: false, message: 'Thiếu thông tin chương trình hoặc xe!' };
+  }
+
+  // 1. Tìm chính xác thư mục Drive của chương trình tương ứng
+  let tourFolder = null;
+  const progSheet = ss.getSheetByName(SHEET_PROGRAMS);
+  if (progSheet) {
+    const colMap = getProgramSheetHeadersMap(progSheet);
+    const pRows = progSheet.getDataRange().getValues();
+    for (let i = 1; i < pRows.length; i++) {
+      if (String(pRows[i][0]) === progId) {
+        const fId = String(pRows[i][colMap.colDriveId] || '').trim();
+        if (fId) {
+          try { tourFolder = DriveApp.getFolderById(fId); } catch (e) {}
+        }
+        break;
+      }
+    }
+  }
+
+  // Nếu chưa có thư mục, tự động tạo mới
+  if (!tourFolder) {
+    try {
+      const tourFolderInfo = getOrCreateTourFolder(progName, tourDate);
+      if (tourFolderInfo && tourFolderInfo.id) {
+        tourFolder = DriveApp.getFolderById(tourFolderInfo.id);
+        if (progSheet) {
+          const colMap = getProgramSheetHeadersMap(progSheet);
+          const pRows = progSheet.getDataRange().getValues();
+          for (let k = 1; k < pRows.length; k++) {
+            if (String(pRows[k][0]) === progId) {
+              progSheet.getRange(k + 1, colMap.colDriveId + 1).setValue(tourFolderInfo.id);
+              progSheet.getRange(k + 1, colMap.colDriveLink + 1).setValue(tourFolderInfo.url);
+              break;
+            }
+          }
+        }
+      }
+    } catch (err) {
+      console.warn('Lỗi lấy folder tour:', err);
+    }
+  }
+
+  // 2. Tạo và lưu từng tờ ảnh Feedback vào folder Drive của chương trình
+  const fileUrls = [];
+  if (images.length > 0 && tourFolder) {
+    const cleanV = vehicleName.replace(/[\\/:*?"<>|]/g, '_');
+    const timeStr = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyyMMdd_HHmmss');
+
+    images.forEach((imgBase64, idx) => {
+      try {
+        const cleanBase = String(imgBase64).replace(/^data:[^;]+;base64,/, '');
+        const fileName = images.length > 1
+          ? `Feedback_${cleanV}_${timeStr}_To${idx + 1}.jpg`
+          : `Feedback_${cleanV}_${timeStr}.jpg`;
+
+        const blob = Utilities.newBlob(Utilities.base64Decode(cleanBase), 'image/jpeg', fileName);
+        const file = tourFolder.createFile(blob);
+        try { file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW); } catch (e) {}
+        fileUrls.push(file.getUrl());
+      } catch (err) {
+        console.warn('Lỗi lưu ảnh feedback tờ ' + (idx + 1) + ' lên Drive:', err);
+      }
+    });
+  }
+
+  const combinedUrls = fileUrls.join(', ');
+
+  // 3. Cập nhật trạng thái xe thành '🏁 Kết thúc tour' và ghi toàn bộ link ảnh vào Cột 24
+  try {
+    const dataSheet = ss.getSheetByName(SHEET_DATA);
+    if (dataSheet) {
+      const hVal = String(dataSheet.getRange(1, 24).getValue() || '').trim();
+      if (!hVal) {
+        dataSheet.getRange(1, 24).setValue('Ảnh Feedback').setFontWeight('bold').setBackground('#cfe2f3');
+      }
+
+      const rows = dataSheet.getDataRange().getValues();
+      const targetKey = normalizeVehicleKey(vehicleName);
+      let foundRow = false;
+      for (let i = rows.length - 1; i >= 1; i--) {
+        if (String(rows[i][1]) === progId && normalizeVehicleKey(rows[i][3]) === targetKey) {
+          dataSheet.getRange(i + 1, 5).setValue('🏁 Kết thúc tour');
+          if (combinedUrls) {
+            dataSheet.getRange(i + 1, 24).setValue(combinedUrls);
+          }
+          foundRow = true;
+          break;
+        }
+      }
+
+      // Nếu xe chưa từng bấm nút Lưu báo cáo trước đó, tự thêm dòng mới với trạng thái Kết thúc tour
+      if (!foundRow) {
+        const nowStr = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd HH:mm:ss');
+        const newRow = [
+          nowStr, progId, progName, vehicleName, '🏁 Kết thúc tour',
+          0, '', 0, 0, 0, 0,
+          params.hdvName || '', '', '', '', '', '', '', '', '[]',
+          '', '', '', combinedUrls
+        ];
+        dataSheet.appendRow(newRow);
+      }
+    }
+  } catch (e) {}
+
+  SpreadsheetApp.flush();
+  return {
+    success: true,
+    message: 'Kết thúc tour thành công, cảm ơn bạn đã hợp tác cùng chúng tôi thực hiện chương trình hôm nay.',
+    feedbackUrl: combinedUrls,
+    feedbackUrls: fileUrls
+  };
+}
+
+// ==============================================================
 // 7. SỬA TÊN XE DÀNH CHO QUẢN TRỊ & CẤU HÌNH GEMINI
 // ==============================================================
 function renameVehicle(ss, params) {
-  if (String(params.pin || '') !== ADMIN_PIN) return { success: false, message: 'Mã PIN không đúng!' };
+  // Đã bỏ yêu cầu mã PIN theo yêu cầu người dùng
   const progId = String(params.programId || '').trim();
   const oldName = String(params.oldVehicleName || '').trim();
   const newName = String(params.newVehicleName || '').trim();
@@ -1701,34 +2448,96 @@ function renameVehicle(ss, params) {
   const oldKey = normalizeVehicleKey(oldName);
   let updatedAny = false;
 
-  // 1. Cập nhật trong Sheet TongHopDuLieu
+  // 1. Cập nhật trong Sheet TongHopDuLieu (file tổng)
   const dataSheet = ss.getSheetByName(SHEET_DATA);
-  const dataRows = dataSheet.getDataRange().getValues();
-  for (let i = 1; i < dataRows.length; i++) {
-    if (String(dataRows[i][1]) === progId && normalizeVehicleKey(dataRows[i][3]) === oldKey) {
-      dataSheet.getRange(i + 1, 4).setValue(newName);
-      updatedAny = true;
+  if (dataSheet) {
+    const dataRows = dataSheet.getDataRange().getValues();
+    for (let i = 1; i < dataRows.length; i++) {
+      if (String(dataRows[i][1]) === progId && normalizeVehicleKey(dataRows[i][3]) === oldKey) {
+        dataSheet.getRange(i + 1, 4).setValue(newName);
+        // Cập nhật Chi Tiết Lớp nếu có
+        const detail = String(dataRows[i][6] || '');
+        if (detail && normalizeVehicleKey(detail).includes(oldKey)) {
+          dataSheet.getRange(i + 1, 7).setValue(newName);
+        }
+        // Cập nhật mảng classes JSON nếu có
+        try {
+          const rawClasses = dataRows[i][19];
+          if (rawClasses) {
+            const clsArr = (typeof rawClasses === 'string') ? JSON.parse(rawClasses) : rawClasses;
+            if (Array.isArray(clsArr) && clsArr.length > 0) {
+              clsArr.forEach(c => {
+                if (normalizeVehicleKey(c.className) === oldKey) {
+                  c.className = newName;
+                }
+              });
+              dataSheet.getRange(i + 1, 20).setValue(JSON.stringify(clsArr));
+            }
+          }
+        } catch (eJson) {}
+        updatedAny = true;
+      }
     }
   }
 
-  // 2. Cập nhật trong Sheet DanhSachHocSinhGoc
+  // 2. Cập nhật trong Sheet DanhSachHocSinhGoc (file tổng nếu có)
   const studentSheet = ss.getSheetByName(SHEET_STUDENT_LISTS);
-  const stuRows = studentSheet.getDataRange().getValues();
-  for (let j = 1; j < stuRows.length; j++) {
-    if (String(stuRows[j][0]) === progId && normalizeVehicleKey(stuRows[j][1]) === oldKey) {
-      studentSheet.getRange(j + 1, 2).setValue(newName);
-      updatedAny = true;
+  if (studentSheet) {
+    const stuRows = studentSheet.getDataRange().getValues();
+    for (let j = 1; j < stuRows.length; j++) {
+      if (String(stuRows[j][0]) === progId && normalizeVehicleKey(stuRows[j][1]) === oldKey) {
+        studentSheet.getRange(j + 1, 2).setValue(newName);
+        updatedAny = true;
+      }
     }
   }
 
-  // 3. Cập nhật trong Sheet DiemDanhAnh
+  // 3. Cập nhật trong Sheet DiemDanhAnh (file tổng)
   const attSheet = ss.getSheetByName(SHEET_ATTENDANCE);
-  const attRows = attSheet.getDataRange().getValues();
-  for (let k = 1; k < attRows.length; k++) {
-    if (String(attRows[k][1]) === progId && normalizeVehicleKey(attRows[k][2]) === oldKey) {
-      attSheet.getRange(k + 1, 3).setValue(newName);
-      updatedAny = true;
+  if (attSheet) {
+    const attRows = attSheet.getDataRange().getValues();
+    for (let k = 1; k < attRows.length; k++) {
+      if (String(attRows[k][1]) === progId && normalizeVehicleKey(attRows[k][2]) === oldKey) {
+        attSheet.getRange(k + 1, 3).setValue(newName);
+        updatedAny = true;
+      }
     }
+  }
+
+  // 4. QUAN TRỌNG: Cập nhật trong Google Sheet riêng của Tour (tourSs)
+  // Vì getTourSummaryData và getProgramClasses đọc trực tiếp từ tourSs
+  try {
+    if (typeof getOrCreateTourStudentSpreadsheet === 'function') {
+      const tourSs = getOrCreateTourStudentSpreadsheet(ss, progId);
+      if (tourSs) {
+        // Cập nhật dữ liệu học sinh trong sheet DanhSachHocSinh
+        const tourSheet = tourSs.getSheetByName('DanhSachHocSinh') || tourSs.getSheets()[0];
+        if (tourSheet) {
+          const tRows = tourSheet.getDataRange().getValues();
+          for (let t = 1; t < tRows.length; t++) {
+            if (normalizeVehicleKey(tRows[t][1]) === oldKey) {
+              tourSheet.getRange(t + 1, 2).setValue(newName);
+              updatedAny = true;
+            }
+          }
+        }
+
+        // Cập nhật tên tab nếu có sheet tab đặt tên theo xe/lớp cũ
+        const allTourSheets = tourSs.getSheets();
+        for (let s = 0; s < allTourSheets.length; s++) {
+          const sName = allTourSheets[s].getName();
+          if (normalizeVehicleKey(sName) === oldKey) {
+            try {
+              allTourSheets[s].setName(newName);
+              updatedAny = true;
+            } catch (eRen) {}
+          }
+        }
+        SpreadsheetApp.flush();
+      }
+    }
+  } catch (eTour) {
+    console.warn('Lỗi cập nhật tourSs khi đổi tên xe:', eTour);
   }
 
   return {
@@ -1739,7 +2548,7 @@ function renameVehicle(ss, params) {
 }
 
 function saveGeminiApiKey(ss, params) {
-  if (String(params.pin || '') !== ADMIN_PIN) return { success: false, message: 'Mã PIN không đúng!' };
+  if (!isAdminPin(params.pin)) return { success: false, message: 'Mã PIN không đúng!' };
   const key = String(params.key || '').trim();
   if (!key) return { success: false, message: 'Vui lòng nhập API Key hợp lệ!' };
 
@@ -1760,7 +2569,7 @@ function getGeminiApiKeyStatus(ss, params) {
 // 8. CÁC TÁC VỤ QUẢN TRỊ TRẠNG THÁI & CHƯƠNG TRÌNH KHÁC
 // ==============================================================
 function addCustomStatus(ss, params) {
-  if (String(params.pin || '') !== ADMIN_PIN) return { success: false, message: 'Mã PIN không đúng!' };
+  if (!isAdminPin(params.pin)) return { success: false, message: 'Mã PIN không đúng!' };
   const name = String(params.name || '').trim();
   const color = String(params.color || '#10b981').trim();
   const isMoving = Boolean(params.isMoving);
@@ -1773,7 +2582,7 @@ function addCustomStatus(ss, params) {
 }
 
 function deleteCustomStatus(ss, params) {
-  if (String(params.pin || '') !== ADMIN_PIN) return { success: false, message: 'Mã PIN không đúng!' };
+  if (!isAdminPin(params.pin)) return { success: false, message: 'Mã PIN không đúng!' };
   const name = String(params.name || '').trim();
   const statusSheet = ss.getSheetByName(SHEET_STATUSES);
   const rows = statusSheet.getDataRange().getValues();
@@ -1788,7 +2597,7 @@ function deleteCustomStatus(ss, params) {
 }
 
 function createProgram(ss, params) {
-  if (String(params.pin || '') !== ADMIN_PIN) return { success: false, message: 'Mã PIN không đúng!' };
+  if (!isAdminPin(params.pin)) return { success: false, message: 'Mã PIN không đúng!' };
   const progSheet = ss.getSheetByName(SHEET_PROGRAMS);
   const id = 'TOUR_' + new Date().getTime();
   const nowStr = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd HH:mm:ss');
@@ -1803,15 +2612,33 @@ function createProgram(ss, params) {
     folderUrl = fInfo.url;
   } catch (e) {}
 
-  progSheet.appendRow([
-    id, progName, progDate, params.status || 'Đang diễn ra', '', nowStr,
-    params.coordinator || '', params.logistics || '', folderId, folderUrl
-  ]);
+  // Đảm bảo đúng 13 cột: A đến M như ảnh Google Sheet
+  const colMap = getProgramSheetHeadersMap(progSheet);
+  const totalCols = Math.max(progSheet.getLastColumn(), 14);
+  const newRow = new Array(totalCols).fill('');
+  newRow[0] = id;
+  newRow[1] = progName;
+  newRow[2] = progDate;
+  newRow[3] = params.status || 'Đang diễn ra';
+  newRow[4] = '';
+  newRow[5] = nowStr;
+  newRow[colMap.colCoord] = params.coordinator || '';
+  newRow[colMap.colCoordPhone] = params.coordinatorPhone ? ("'" + String(params.coordinatorPhone).replace(/^'+/, '')) : '';
+  newRow[colMap.colLogistics] = params.logistics || '';
+  newRow[colMap.colLogisticsPhone] = params.logisticsPhone ? ("'" + String(params.logisticsPhone).replace(/^'+/, '')) : '';
+  newRow[colMap.colDriveId] = folderId;
+  newRow[colMap.colDriveLink] = folderUrl;
+  newRow[colMap.colEndDate] = params.endDate || progDate;
+  if (params.destinations !== undefined) {
+    newRow[colMap.colDestinations] = typeof params.destinations === 'object' ? JSON.stringify(params.destinations) : String(params.destinations || '');
+  }
+
+  progSheet.appendRow(newRow);
   return { success: true, message: 'Đã tạo chương trình thành công!', programId: id };
 }
 
 function updateProgramStatus(ss, params) {
-  if (String(params.pin || '') !== ADMIN_PIN) return { success: false, message: 'Mã PIN không đúng!' };
+  if (!isAdminPin(params.pin)) return { success: false, message: 'Mã PIN không đúng!' };
   const progSheet = ss.getSheetByName(SHEET_PROGRAMS);
   const rows = progSheet.getDataRange().getValues();
   for (let i = 1; i < rows.length; i++) {
@@ -1824,7 +2651,7 @@ function updateProgramStatus(ss, params) {
 }
 
 function updateProgramNotice(ss, params) {
-  if (String(params.pin || '') !== ADMIN_PIN) return { success: false, message: 'Mã PIN không đúng!' };
+  if (!isAdminPin(params.pin)) return { success: false, message: 'Mã PIN không đúng!' };
   const progSheet = ss.getSheetByName(SHEET_PROGRAMS);
   const rows = progSheet.getDataRange().getValues();
   for (let i = 1; i < rows.length; i++) {
@@ -1834,4 +2661,438 @@ function updateProgramNotice(ss, params) {
     }
   }
   return { success: false, message: 'Không tìm thấy tour!' };
+}
+// ==============================================================
+// LẤY TOÀN BỘ BÁO CÁO TOÀN ĐOÀN VÀ DANH SÁCH HỌC SINH ĐỂ IN PDF
+// ==============================================================
+function getFullTourReportData(ss, params) {
+  const progId = String(params.programId || '').trim();
+  if (!progId) return { success: false, message: 'Thiếu mã chương trình!' };
+
+  // 1. Lấy dữ liệu tổng hợp tour và các xe
+  const summaryRes = getSummaryData(ss, { programId: progId });
+  const vehicles = summaryRes.vehicles || [];
+  const tourInfo = summaryRes.tourInfo || null;
+
+  // 2. Lấy dữ liệu toàn bộ danh sách học sinh và link file Sheet của tour
+  let allStudents = [];
+  let studentSsUrl = '';
+  try {
+    const tourSs = getOrCreateTourStudentSpreadsheet(ss, progId, tourInfo ? tourInfo.name : '', tourInfo ? tourInfo.date : '');
+    if (tourSs) {
+      studentSsUrl = tourSs.getUrl();
+    }
+    const studentSheet = tourSs ? (tourSs.getSheetByName('DanhSachHocSinh') || tourSs.getSheets()[0]) : null;
+    const sRows = studentSheet ? studentSheet.getDataRange().getValues() : [];
+
+    // Cột A: Mã Tour, B: Tên Xe/Lớp, C: STT, D: Họ Tên, E: Tên Không Dấu, F: Lớp, G: Điểm Danh
+    for (let i = 1; i < sRows.length; i++) {
+      const r = sRows[i];
+      if (!r[3]) continue; // Không có tên thì bỏ qua
+      allStudents.push({
+        vehicleName: String(r[1] || '').trim(),
+        stt: Number(r[2] || i),
+        name: String(r[3] || '').trim(),
+        cleanName: String(r[4] || '').trim(),
+        className: String(r[5] || '').trim(),
+        attendance: String(r[6] || '').trim() || 'Chưa điểm danh'
+      });
+    }
+  } catch (err) {
+    console.warn('Lỗi đọc danh sách học sinh toàn đoàn:', err);
+  }
+
+  // 3. Tìm link file Excel gốc (.xlsx, .xls) trong thư mục Drive của tour
+  let excelFileUrl = '';
+  if (tourInfo && tourInfo.driveFolderId) {
+    try {
+      const folder = DriveApp.getFolderById(tourInfo.driveFolderId);
+      const fIter = folder.getFiles();
+      while (fIter.hasNext()) {
+        const f = fIter.next();
+        const fName = f.getName().toLowerCase();
+        if (fName.endsWith('.xlsx') || fName.endsWith('.xls')) {
+          excelFileUrl = f.getUrl();
+          break;
+        }
+      }
+    } catch (e) {}
+  }
+
+  // Ưu tiên: Link file Excel (.xlsx) -> Link Google Sheet danh sách học sinh -> Link folder Drive của tour
+  const finalStorageLink = excelFileUrl || studentSsUrl || (tourInfo ? tourInfo.driveFolderLink : '');
+
+  return {
+    success: true,
+    tourInfo: tourInfo,
+    vehicles: vehicles,
+    students: allStudents,
+    excelFileUrl: finalStorageLink,
+    spreadsheetUrl: studentSsUrl,
+    driveFolderLink: tourInfo ? tourInfo.driveFolderLink : ''
+  };
+}
+// ==============================================================
+// LƯU PHIẾU ĐÁNH GIÁ CHẤT LƯỢNG CHƯƠNG TRÌNH TỪ GIÁO VIÊN
+// TỰ ĐỘNG TẠO 1 FILE PDF LƯU Ở FOLDER CỦA CHƯƠNG TRÌNH TRÊN GOOGLE DRIVE
+// ==============================================================
+function formatVietnameseDateServer(dateStr) {
+  if (!dateStr) {
+    const now = new Date();
+    return Utilities.formatDate(now, Session.getScriptTimeZone(), "dd/MM/yyyy");
+  }
+  const str = String(dateStr).trim();
+  const mWord = str.match(/(?:ngày\s*)?(\d{1,2})[\s,\/.-]+tháng\s*(\d{1,2})[\s,\/.-]+năm\s*(\d{4})/i);
+  if (mWord) {
+    const d = ('0' + mWord[1]).slice(-2);
+    const m = ('0' + mWord[2]).slice(-2);
+    return d + '/' + m + '/' + mWord[3];
+  }
+  const mIso = str.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})/);
+  if (mIso) {
+    const d = ('0' + mIso[3]).slice(-2);
+    const m = ('0' + mIso[2]).slice(-2);
+    return d + '/' + m + '/' + mIso[1];
+  }
+  const mVn = str.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})/);
+  if (mVn) {
+    const d = ('0' + mVn[1]).slice(-2);
+    const m = ('0' + mVn[2]).slice(-2);
+    return d + '/' + m + '/' + mVn[3];
+  }
+  try {
+    const parsed = new Date(str);
+    if (!isNaN(parsed.getTime())) {
+      return Utilities.formatDate(parsed, Session.getScriptTimeZone(), "dd/MM/yyyy");
+    }
+  } catch (e) {}
+  return str;
+}
+
+function generateTeacherEvaluationPdf(tourFolder, evaluationData, vehicleName) {
+  try {
+    const data = (typeof evaluationData === 'string') ? JSON.parse(evaluationData) : evaluationData;
+    const formattedDate = formatVietnameseDateServer(data.date);
+
+    const m = data.totalMembers || {};
+    let memText = 'Tổng số: <b>' + (m.students || 0) + '</b> học sinh / <b>' + (m.registeredStudents || m.students || 0) + '</b> học sinh đăng ký, <b>' + (m.teachers || 0) + '</b> giáo viên';
+    if (Number(m.parents) > 0) memText += ', <b>' + m.parents + '</b> phụ huynh';
+    if (Number(m.children) > 0) memText += ', <b>' + m.children + '</b> trẻ em';
+
+    if (data.absentStudents && data.absentStudents.length > 0) {
+      const absNames = data.absentStudents.map(function(s) { return (s.name || s.fullName || '') + ' (' + (s.className || 'Lớp') + ')'; }).join(', ');
+      memText += '<br><span style="color:#b91c1c;">• Học sinh nghỉ (' + data.absentStudents.length + '): ' + absNames + '</span>';
+    }
+    if (data.extraStudents && data.extraStudents.length > 0) {
+      const extNames = data.extraStudents.map(function(s) { return (s.name || s.fullName || '') + ' (' + (s.className || 'Lớp') + ')'; }).join(', ');
+      memText += '<br><span style="color:#6d28d9;">• Học sinh đi thêm (' + data.extraStudents.length + '): ' + extNames + '</span>';
+    }
+
+    let classesRows = '';
+    if (data.classesDetail && data.classesDetail.length > 0) {
+      data.classesDetail.forEach(function(c, idx) {
+        let row = (idx + 1) + '. Lớp <b>' + (c.className || '') + '</b>: ' + (c.students || 0) + ' HS';
+        if (Number(c.parents) > 0) row += ', ' + c.parents + ' PH';
+        if (Number(c.children) > 0) row += ', ' + c.children + ' trẻ em';
+        classesRows += '<div style="display:inline-block; margin-right:15px; margin-top:2px;">' + row + '</div>';
+      });
+    }
+
+    const r = data.ratings || {};
+    let hdvRatingText = (r.hdv && r.hdv.length > 0)
+      ? r.hdv.map(function(item) { return '<span style="margin-right:12px; display:inline-block;">[✓] ' + item + '</span>'; }).join('')
+      : '[✓] Hoàn thành tốt nhiệm vụ phụ trách';
+
+    const html = `<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <style>
+    @page { size: A4; margin: 12mm 15mm; }
+    body { font-family: Arial, Helvetica, sans-serif; color: #111; line-height: 1.35; font-size: 9pt; margin: 0; padding: 0; }
+    table { width: 100%; border-collapse: collapse; }
+    .header { text-align: center; border-bottom: 2px solid #1e3a8a; padding-bottom: 5px; margin-bottom: 8px; }
+    .header p { font-size: 8.5pt; font-weight: bold; text-transform: uppercase; color: #475569; margin: 0 0 2px 0; }
+    .header h1 { font-size: 13pt; font-weight: 900; text-transform: uppercase; color: #1e3a8a; margin: 4px 0 2px 0; letter-spacing: 0.5px; }
+    .header .sub { font-size: 8pt; font-style: italic; color: #64748b; margin: 0; }
+    .card { border: 1px solid #cbd5e1; border-radius: 6px; padding: 6px 10px; margin-bottom: 7px; background: #f8fafc; }
+    .card-title { font-size: 9pt; font-weight: bold; color: #1e3a8a; text-transform: uppercase; border-bottom: 1px solid #e2e8f0; padding-bottom: 3px; margin-bottom: 4px; }
+    .comment-box { margin-top: 3px; padding: 5px 8px; background: #fff; border: 1px solid #e2e8f0; border-radius: 4px; font-style: italic; min-height: 24px; color: #334155; }
+    .sig-table { width: 100%; margin-top: 10px; font-size: 8.5pt; text-align: center; }
+    .footer-audit { margin-top: 10px; padding-top: 4px; border-top: 1px dashed #94a3b8; font-size: 7.5pt; color: #475569; }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <p>CÔNG TY CỔ PHẦN VIỆN KHOA HỌC AN TOÀN VÀ TRUNG TÂM ABA</p>
+    <h1>PHIẾU ĐÁNH GIÁ CHẤT LƯỢNG CHƯƠNG TRÌNH</h1>
+    <p class="sub">(Dành cho Giáo viên & Trưởng xe phụ trách)</p>
+  </div>
+
+  <div class="card">
+    <div class="card-title">Phần I : Thông Tin Chung</div>
+    <table>
+      <tr>
+        <td style="width: 50%; padding: 2px 0;"><strong>Tên trường:</strong> ${data.school || '-'}</td>
+        <td style="width: 50%; padding: 2px 0;"><strong>Địa điểm đến:</strong> ${data.location || '-'}</td>
+      </tr>
+      <tr>
+        <td style="padding: 2px 0;"><strong>Thời gian:</strong> ${formattedDate}</td>
+        <td style="padding: 2px 0;"><strong>Đơn vị tổ chức:</strong> Công ty cổ phần Viện Khoa Học An toàn và Trung tâm ABA</td>
+      </tr>
+      <tr>
+        <td colspan="2" style="padding: 2px 0; border-top: 1px dashed #cbd5e1;">
+          <strong>Họ tên HDV:</strong> ${data.hdvName || '-'} - <strong>SĐT HDV:</strong> ${data.hdvPhone || '-'}
+        </td>
+      </tr>
+      <tr>
+        <td colspan="2" style="padding: 2px 0; border-top: 1px dashed #cbd5e1;">
+          <strong>Biển số xe:</strong> ${data.licensePlate || '-'} - <strong>Tên lái xe:</strong> ${data.driverName || '-'} - <strong>SĐT lái xe:</strong> ${data.driverPhone || '-'}
+        </td>
+      </tr>
+    </table>
+  </div>
+
+  <div class="card">
+    <div class="card-title">Phần II : Thông Tin Đoàn</div>
+    <table style="margin-bottom: 4px;">
+      <tr>
+        <td style="width: 35%; padding: 2px 0;"><strong>Họ và tên thầy/cô:</strong> ${data.teacherName || '-'}</td>
+        <td style="width: 35%; padding: 2px 0;"><strong>Số điện thoại:</strong> ${data.teacherPhone || '-'}</td>
+        <td style="width: 30%; padding: 2px 0;"><strong>Số xe / Lớp:</strong> <span style="font-weight:bold; color:#1e3a8a;">${data.vehicleName || vehicleName || '-'}</span></td>
+      </tr>
+    </table>
+    <div style="font-size: 8.5pt; padding: 2px 0; border-top: 1px dashed #e2e8f0;">
+      ${memText}
+    </div>
+    ${classesRows ? `<div style="font-size: 8.5pt; padding-top: 2px; color:#334155;">${classesRows}</div>` : ''}
+  </div>
+
+  <div class="card">
+    <div class="card-title">Phần III : Đánh Giá Chất Lượng Chương Trình</div>
+    <div style="font-size: 8.5pt;">
+      <div style="margin-bottom: 4px;">
+        <strong>1. Đánh giá về hướng dẫn viên phụ trách lớp:</strong>
+        <div style="margin-top: 2px; padding-left: 8px; color: #047857; font-weight: bold;">${hdvRatingText}</div>
+      </div>
+      <div style="margin-bottom: 4px;">
+        <strong>2. Đánh giá về dịch vụ tại điểm đến:</strong>
+        <span style="font-weight: bold; color: #1e3a8a; margin-left: 4px;">[✓] ${r.destinationService || 'Rất hài lòng'}</span>
+      </div>
+      <div style="margin-bottom: 4px;">
+        <strong>3. Mức độ hài lòng về nội dung chương trình:</strong>
+        <span style="font-weight: bold; color: #1e3a8a; margin-left: 4px;">[✓] ${r.programContent || 'Rất hài lòng, rất nhiều bài học bổ ích'}</span>
+      </div>
+      <div>
+        <strong>4. Ý kiến góp ý để nâng cao chất lượng trong những chuyến đi sắp tới:</strong>
+        <div class="comment-box">
+          ${r.comments || '(Không có ý kiến góp ý thêm)'}
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <table class="sig-table">
+    <tr>
+      <td style="width: 50%; vertical-align: top;">
+        <p style="font-weight: bold; text-transform: uppercase; margin: 0 0 2px 0;">HƯỚNG DẪN VIÊN PHỤ TRÁCH</p>
+        <p style="font-size: 7.5pt; font-style: italic; color: #64748b; margin: 0;">(Ký và ghi rõ họ tên)</p>
+        <div style="height: 44px;"></div>
+        <p style="font-weight: bold; margin: 0;">${data.hdvName || ''}</p>
+      </td>
+      <td style="width: 50%; vertical-align: top;">
+        <p style="font-weight: bold; text-transform: uppercase; margin: 0 0 2px 0;">ĐẠI DIỆN ĐOÀN / GIÁO VIÊN</p>
+        <p style="font-size: 7.5pt; font-style: italic; color: #64748b; margin: 0;">(Ký và ghi rõ họ tên)</p>
+        <div style="height: 44px;"></div>
+        <p style="font-weight: bold; margin: 0;">${data.teacherName || ''}</p>
+      </td>
+    </tr>
+  </table>
+
+  <table class="footer-audit">
+    <tr>
+      <td style="text-align: left;">* Máy hoàn thành phiếu: <strong>${data.deviceName || 'Không rõ'}</strong></td>
+      <td style="text-align: right;">* Xác nhận lúc: <strong>${data.submittedAt || ''}</strong></td>
+    </tr>
+  </table>
+</body>
+</html>`;
+
+    const cleanVehicle = (vehicleName || 'Xe').replace(/[^a-zA-Z0-9_\u00C0-\u024F\u1EA0-\u1EF9]/g, '_');
+    const timeStr = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyyMMdd_HHmmss');
+    const pdfFileName = 'PhieuDanhGia_' + cleanVehicle + '_' + timeStr + '.pdf';
+
+    const htmlBlob = Utilities.newBlob(html, 'text/html', 'phieu.html');
+    const pdfBlob = htmlBlob.getAs('application/pdf').setName(pdfFileName);
+    const pdfFile = tourFolder.createFile(pdfBlob);
+    try {
+      pdfFile.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+    } catch (eShare) {}
+
+    return {
+      success: true,
+      fileId: pdfFile.getId(),
+      fileName: pdfFileName,
+      fileUrl: pdfFile.getUrl()
+    };
+  } catch (err) {
+    console.warn('Lỗi tạo file PDF đánh giá:', err);
+    return { success: false, error: err.toString() };
+  }
+}
+
+function saveTeacherEvaluation(ss, params) {
+  const progId = String(params.programId || '').trim();
+  const vehicleName = String(params.vehicleName || '').trim();
+  const evaluationData = params.evaluationData || null;
+  const teacherName = String(params.teacherName || '').trim();
+  const teacherPhone = String(params.teacherPhone || '').trim();
+
+  // Đề phòng HDV tự điền phiếu: So sánh mã máy
+  const evalDeviceId = String(params.evalDeviceId || '').trim();
+  const hdvDeviceId = String(params.hdvDeviceId || '').trim();
+  if (hdvDeviceId && evalDeviceId && hdvDeviceId === evalDeviceId) {
+    return { success: false, message: 'HDV không thể tự điền Phiếu đánh giá chất lượng chương trình!' };
+  }
+
+  if (!progId || !vehicleName || !evaluationData) {
+    return { success: false, message: 'Thiếu thông tin chương trình, xe hoặc dữ liệu đánh giá!' };
+  }
+
+  let evalObj = (typeof evaluationData === 'string') ? JSON.parse(evaluationData) : Object.assign({}, evaluationData);
+  const dataSheet = ss.getSheetByName(SHEET_DATA);
+  if (!dataSheet) return { success: false, message: 'Không tìm thấy bảng dữ liệu!' };
+
+  // Đảm bảo tiêu đề cột 24 và cột 25
+  const h24 = String(dataSheet.getRange(1, 24).getValue() || '').trim();
+  if (!h24) {
+    dataSheet.getRange(1, 24).setValue('Ảnh Feedback').setFontWeight('bold').setBackground('#cfe2f3');
+  }
+  const h25 = String(dataSheet.getRange(1, 25).getValue() || '').trim();
+  if (!h25) {
+    dataSheet.getRange(1, 25).setValue('Phiếu Đánh Giá (JSON)').setFontWeight('bold').setBackground('#cfe2f3');
+  }
+
+  // 1. Tìm hoặc tạo Folder Google Drive của tour
+  let tourFolder = null;
+  const progSheet = ss.getSheetByName(SHEET_PROGRAMS);
+  let progName = String(params.programName || '').trim();
+  let tourDate = '';
+  let fId = '';
+  let progRowIdx = -1;
+
+  if (progSheet) {
+    const progRows = progSheet.getDataRange().getValues();
+    const colMap = getProgramSheetHeadersMap(progSheet);
+    for (let k = 1; k < progRows.length; k++) {
+      if (String(progRows[k][0]) === progId) {
+        if (!progName) progName = String(progRows[k][1] || '').trim();
+        tourDate = String(progRows[k][2] || '').trim();
+        fId = String(progRows[k][colMap.colDriveId] || '').trim();
+        progRowIdx = k + 1;
+        break;
+      }
+    }
+  }
+
+  if (fId) {
+    try { tourFolder = DriveApp.getFolderById(fId); } catch (e) {}
+  }
+  if (!tourFolder) {
+    const fInfo = getOrCreateTourFolder(progName || progId, tourDate);
+    if (fInfo && fInfo.id) {
+      tourFolder = DriveApp.getFolderById(fInfo.id);
+      if (progSheet && progRowIdx > 0) {
+        const colMap = getProgramSheetHeadersMap(progSheet);
+        progSheet.getRange(progRowIdx, colMap.colDriveId + 1).setValue(fInfo.id);
+        progSheet.getRange(progRowIdx, colMap.colDriveLink + 1).setValue(fInfo.url);
+      }
+    }
+  }
+
+  // 2. Tìm dòng dữ liệu xe và lấy tên HDV nếu chưa có
+  const rows = dataSheet.getDataRange().getValues();
+  const targetKey = normalizeVehicleKey(vehicleName);
+  let foundRowIdx = -1;
+  let hdvNameFromSheet = '';
+
+  for (let i = rows.length - 1; i >= 1; i--) {
+    if (String(rows[i][1]) === progId && normalizeVehicleKey(rows[i][3]) === targetKey) {
+      foundRowIdx = i + 1;
+      hdvNameFromSheet = String(rows[i][11] || '').trim();
+      break;
+    }
+  }
+
+  if (!evalObj.hdvName && hdvNameFromSheet) {
+    evalObj.hdvName = hdvNameFromSheet;
+  }
+
+  // 3. Tự động tạo 1 file PDF lưu ở folder chương trình
+  let pdfRes = null;
+  if (tourFolder) {
+    pdfRes = generateTeacherEvaluationPdf(tourFolder, evalObj, vehicleName);
+    if (pdfRes && pdfRes.fileUrl) {
+      evalObj.pdfUrl = pdfRes.fileUrl;
+      evalObj.pdfFileId = pdfRes.fileId;
+      evalObj.pdfFileName = pdfRes.fileName;
+    }
+  }
+
+  const evalJson = JSON.stringify(evalObj);
+
+  if (foundRowIdx > 0) {
+    dataSheet.getRange(foundRowIdx, 25).setValue(evalJson);
+    if (teacherName) dataSheet.getRange(foundRowIdx, 14).setValue(teacherName);
+    if (teacherPhone) dataSheet.getRange(foundRowIdx, 15).setValue("'" + teacherPhone);
+  } else {
+    const nowStr = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd HH:mm:ss');
+    const newRow = [
+      nowStr, progId, progName || '', vehicleName, 'Di chuyển',
+      0, '', 0, 0, 0, 0,
+      '', '', teacherName || '', teacherPhone ? ("'" + teacherPhone) : '', '', '', '', '', '[]',
+      '', '', '', '', evalJson
+    ];
+    dataSheet.appendRow(newRow);
+  }
+
+  SpreadsheetApp.flush();
+  return {
+    success: true,
+    message: 'Đã lưu phiếu đánh giá chất lượng chương trình và tự động tạo file PDF lưu tại thư mục Drive của tour!',
+    evaluationData: evalObj,
+    pdfUrl: pdfRes ? pdfRes.fileUrl : ''
+  };
+}
+
+// ==============================================================
+// XÓA ẢNH FEEDBACK (TỪNG ẢNH HOẶC TẤT CẢ)
+// ==============================================================
+function deleteTourFeedback(ss, params) {
+  const progId = String(params.programId || '').trim();
+  const vehicleName = String(params.vehicleName || '').trim();
+  const fileUrlToDelete = String(params.fileUrl || '').trim();
+
+  if (!progId || !vehicleName) return { success: false, message: 'Thiếu thông tin!' };
+
+  const dataSheet = ss.getSheetByName(SHEET_DATA);
+  if (!dataSheet) return { success: false, message: 'Không tìm thấy bảng dữ liệu!' };
+
+  const rows = dataSheet.getDataRange().getValues();
+  const targetKey = normalizeVehicleKey(vehicleName);
+
+  for (let i = rows.length - 1; i >= 1; i--) {
+    if (String(rows[i][1]) === progId && normalizeVehicleKey(rows[i][3]) === targetKey) {
+      if (fileUrlToDelete) {
+        let currentUrls = String(rows[i][23] || '').split(',').map(s => s.trim()).filter(Boolean);
+        currentUrls = currentUrls.filter(u => u !== fileUrlToDelete);
+        dataSheet.getRange(i + 1, 24).setValue(currentUrls.join(', '));
+      } else {
+        dataSheet.getRange(i + 1, 24).setValue('');
+      }
+      SpreadsheetApp.flush();
+      return { success: true, message: 'Đã xóa ảnh feedback thành công!' };
+    }
+  }
+  return { success: false, message: 'Không tìm thấy dữ liệu xe!' };
 }
